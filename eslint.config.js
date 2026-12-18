@@ -47,8 +47,8 @@ export default [
   },
   js.configs.recommended,
   {
-    // Target both .js, .ts, and .tsx files inside src
-    files: ['src/**/*.{js,ts,tsx}'],
+    // Target both .js, .jsx, .ts, and .tsx files inside src
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -145,6 +145,13 @@ export default [
     files: ['src/data/missions.js', 'src/data/campaigns.js'],
     rules: {
       'no-useless-escape': 'off',
+    },
+  },
+  {
+    // .jsx files don't use PropTypes — the project relies on TypeScript for type safety.
+    files: ['src/**/*.jsx'],
+    rules: {
+      'react/prop-types': 'off',
     },
   },
 ];
