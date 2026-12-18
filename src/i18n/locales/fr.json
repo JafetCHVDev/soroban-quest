@@ -535,6 +535,7 @@
       "hintTokenUnlocked": "Indice {{index}} débloqué avec un jeton d'indice",
       "hintTokenMissing": "Plus de jetons d'indice — achetez-en dans la boutique",
       "codeReset": "Code réinitialisé au modèle",
+      "draftRestored": "Votre code enregistré a été restauré",
       "solutionLoaded": "Solution chargée dans l'éditeur"
     },
     "hint": {

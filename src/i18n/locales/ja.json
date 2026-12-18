@@ -530,6 +530,7 @@
       "hintTokenUnlocked": "ヒント {{index}} をヒントトークンでアンロックしました",
       "hintTokenMissing": "ヒントトークンがありません — ショップで購入してください",
       "codeReset": "コードをテンプレートにリセット",
+      "draftRestored": "保存したコードを復元しました",
       "solutionLoaded": "解答をエディターに読み込み"
     },
     "hint": {

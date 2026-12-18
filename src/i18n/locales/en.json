@@ -536,6 +536,7 @@
       "hintTokenUnlocked": "Hint {{index}} unlocked with a Hint Token",
       "hintTokenMissing": "No Hint Tokens left — buy more in the Shop",
       "codeReset": "Code reset to template",
+      "draftRestored": "Your saved code was restored",
       "solutionLoaded": "Solution loaded into editor"
     },
     "hint": {
