@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 import Editor from "../components/LazyMonacoEditor";
@@ -28,6 +28,7 @@ import { useMissionCompileRunner } from "../systems/useMissionCompileRunner";
 import { useVictoryModal } from "../systems/useVictoryModal";
 import { useMissionShortcuts } from "../systems/useMissionShortcuts";
 import { useMissionReplay } from "../systems/useMissionReplay";
+import { useCodeDraft } from "../systems/codeDrafts";
 import MissionShortcutLegend from "../components/MissionShortcutLegend";
 import MissionTabs from "../components/MissionTabs";
 import MissionStoryPanel from "../components/MissionStoryPanel";
@@ -38,7 +39,12 @@ import MissionTerminal from "../components/MissionTerminal";
 import MissionVictoryModal from "../components/MissionVictoryModal";
 import "./MissionDetail.css"
 
-export default function MissionDetail() {
+interface MissionDetailProps {
+  /** False while the mission content of the current language is loading. */
+  localeReady?: boolean;
+}
+
+export default function MissionDetail({ localeReady = true }: MissionDetailProps) {
   useDocumentTitle('Mission Detail');
   useEffect(() => {
     const stop = measureRender('MissionDetail');
@@ -47,17 +53,22 @@ export default function MissionDetail() {
   const { missionId } = useParams();
   const navigate = useNavigate();
   const { t, language } = useTranslation();
+  // English until the translation has loaded.
+  const contentLanguage = localeReady ? language : "en";
   const mission = useMemo(
-    () => missionId ? getMissionById(missionId, language) : null,
-    [missionId, language],
+    () => missionId ? getMissionById(missionId, contentLanguage) : null,
+    [missionId, contentLanguage],
   );
 
   const toastContext = useToast();
   const showToast = toastContext?.showToast;
-  const { progress, updateProgress } = useGameState();
+  const { progress, updateProgress, activeProfileId } = useGameState();
 
   // --------------------------- States ---------------------------
-  const [loading, setLoading] = useState(true);
+  // What the editor currently holds. Anything else is still loading.
+  const sessionKey = `${activeProfileId}:${missionId}`;
+  const [loadedSession, setLoadedSession] = useState<string | null>(null);
+  const loading = Boolean(mission) && loadedSession !== sessionKey;
   const [code, setCode] = useState("");
   const [hintIndex, setHintIndex] = useState(-1);
   const [activeTab, setActiveTab] = useState("story");
@@ -115,29 +126,59 @@ export default function MissionDetail() {
   );
 
   // --------------------------- Load Mission ---------------------------
-  /* eslint-disable react-hooks/set-state-in-effect */
+  const missionExists = Boolean(mission);
+  const template: string = mission?.template || "";
+  const { loadDraft, saveDraft, discardDraft } = useCodeDraft(
+    activeProfileId,
+    missionId,
+    template,
+  );
+
+  // The parts that depend on the language, kept out of the effect below so
+  // that changing the language does not load the mission again.
+  const onLoaded = useRef<(_restored: boolean) => void>(() => {});
   useEffect(() => {
-    setLoading(true);
-    if (mission) {
-      setTimeout(() => {
-        setCode(mission.template || "");
-        clearTestResults();
-        setHintIndex(-1);
-        closeVictory();
-        resetLiveValidation();
-        setActiveTab("story");
-        setLoading(false);
-        logActivity(
-          ACTIVITY_TYPES.MISSION_STARTED,
-          { missionId, title: mission.title },
-          `Started mission: ${mission.title}`,
-        );
-      }, 1500);
-    } else {
-      setLoading(false);
-    }
-  }, [missionId, mission, clearTestResults, closeVictory, resetLiveValidation]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+    onLoaded.current = (restored) => {
+      logActivity(
+        ACTIVITY_TYPES.MISSION_STARTED,
+        { missionId, title: mission?.title },
+        `Started mission: ${mission?.title}`,
+      );
+      if (restored) showToast?.(t("missionDetail.toasts.draftRestored"), "info");
+    };
+  });
+
+  useEffect(() => {
+    if (!missionExists) return undefined;
+    const timer = setTimeout(() => {
+      const draft = loadDraft();
+      setCode(draft ?? template);
+      clearTestResults();
+      setHintIndex(-1);
+      closeVictory();
+      resetLiveValidation();
+      setActiveTab("story");
+      setLoadedSession(sessionKey);
+      onLoaded.current(draft !== null);
+    }, 1500);
+    return () => {
+      clearTimeout(timer);
+      setLoadedSession(null);
+    };
+  }, [
+    sessionKey,
+    missionExists,
+    template,
+    loadDraft,
+    clearTestResults,
+    closeVictory,
+    resetLiveValidation,
+  ]);
+
+  const changeCode = (next: string): void => {
+    setCode(next);
+    saveDraft(next);
+  };
 
   const handleNextMission = useCallback(() => {
     if (nextMissionItem) navigate(`/mission/${nextMissionItem.id}`);
@@ -248,6 +289,7 @@ export default function MissionDetail() {
 
   const handleReset = (): void => {
     if (mission?.template) {
+      discardDraft();
       setCode(mission.template);
       clearTestResults();
       setHintIndex(-1);
@@ -257,7 +299,7 @@ export default function MissionDetail() {
 
   const handleShowSolution = (): void => {
     if (mission?.solution) {
-      setCode(mission.solution);
+      changeCode(mission.solution);
       if (showToast) showToast(t("missionDetail.toasts.solutionLoaded"), "info");
     }
   };
@@ -348,7 +390,7 @@ export default function MissionDetail() {
               height="100%"
               defaultLanguage="rust"
               value={code}
-              onChange={(v: string | undefined) => setCode(v || "")}
+              onChange={(v: string | undefined) => changeCode(v || "")}
               theme={editorTheme}
               onMount={handleEditorMount}
               options={{

@@ -551,6 +551,7 @@
       "hintTokenUnlocked": "Pista {{index}} desbloqueada con un token de pista",
       "hintTokenMissing": "No te quedan tokens de pista — compra más en la tienda",
       "codeReset": "Código restablecido a la plantilla",
+      "draftRestored": "Se restauró tu código guardado",
       "solutionLoaded": "Solución cargada en el editor"
     },
     "hint": {

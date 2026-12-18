@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState, ReactElement } from 'react';
-import { Routes, Route, useNavigate } from 'react-router-dom';
+import { Routes, Route, useMatch, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import useScrollToTop from './hooks/useScrollToTop';
@@ -44,6 +44,9 @@ function AppContent(): ReactElement {
   } | null>(null);
   const needsMissionLocale = ['es', 'fr', 'ja', 'zh-CN'].includes(language);
   const missionLocaleReady = !needsMissionLocale || missionLocaleResult?.language === language;
+  // Unmounting the mission page would lose the hints and test results, so it
+  // stays and updates its texts when the translation arrives.
+  const onMissionPage = useMatch('/mission/:missionId') !== null;
   const missionLocaleError =
     missionLocaleResult?.language === language && missionLocaleResult.error;
 
@@ -111,7 +114,7 @@ function AppContent(): ReactElement {
     <div className="app">
       <Navbar onOpenShortcuts={() => setIsShortcutsOpen(true)} />
       <main className="main-content">
-        {!missionLocaleReady ? (
+        {!missionLocaleReady && !onMissionPage ? (
           <LoadingScreen />
         ) : (
           <>
@@ -126,7 +129,7 @@ function AppContent(): ReactElement {
                 <Route path="/missions" element={<MissionMap />} />
                 <Route path="/quests" element={<Quests />} />
                 <Route path="/campaigns" element={<Campaigns />} />
-                <Route path="/mission/:missionId" element={<MissionDetail />} />
+                <Route path="/mission/:missionId" element={<MissionDetail localeReady={missionLocaleReady} />} />
                 <Route path="/theory/:questId" element={<TheoryQuestDetail />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/journal" element={<Journal />} />
