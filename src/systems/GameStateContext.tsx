@@ -140,7 +140,7 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
       const equipped = progress.inventory?.equipped ?? [];
       if (!equipped.includes(itemId)) {
         updateProgress({
-          inventory: { owned, equipped: [...equipped, itemId] },
+          inventory: { ...progress.inventory, owned, equipped: [...equipped, itemId] },
         });
       }
     },
@@ -152,7 +152,11 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
       const owned = progress.inventory?.owned ?? [];
       const equipped = progress.inventory?.equipped ?? [];
       updateProgress({
-        inventory: { owned, equipped: equipped.filter((id) => id !== itemId) },
+        inventory: {
+          ...progress.inventory,
+          owned,
+          equipped: equipped.filter((id) => id !== itemId),
+        },
       });
     },
     [progress, updateProgress],
