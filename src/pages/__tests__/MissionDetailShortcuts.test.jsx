@@ -7,7 +7,7 @@ import { missions } from '../../data/missions';
 import MissionDetail from '../MissionDetail';
 
 vi.mock('../../components/LazyMonacoEditor', () => ({
-  default: () => <div data-testid="editor" />,
+  default: ({ value }) => <pre data-testid="editor">{value}</pre>,
 }));
 
 vi.mock('../../systems/GameStateContext', () => ({
@@ -34,7 +34,7 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname}</div>;
 }
 
-async function renderMission(missionId) {
+function renderMissionNow(missionId) {
   render(
     <MemoryRouter initialEntries={[`/mission/${missionId}`]}>
       <Routes>
@@ -43,10 +43,18 @@ async function renderMission(missionId) {
       <LocationProbe />
     </MemoryRouter>,
   );
-  // MissionDetail shows a skeleton for 1.5s before the mission view.
+}
+
+async function advance(ms) {
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(1600);
+    await vi.advanceTimersByTimeAsync(ms);
   });
+}
+
+async function renderMission(missionId) {
+  renderMissionNow(missionId);
+  // MissionDetail shows a skeleton for 1.5s before the mission view.
+  await advance(1600);
 }
 
 function pressP() {
@@ -102,5 +110,20 @@ describe('MissionDetail previous mission shortcut (P)', () => {
     pressP();
 
     expect(currentPath()).toBe(`/mission/${standaloneMission.id}`);
+  });
+
+  it('never shows the old mission code when P is pressed while loading', async () => {
+    renderMissionNow(middleMission.id);
+    await advance(500);
+
+    pressP();
+    expect(currentPath()).toBe(`/mission/${missionBeforeMiddle.id}`);
+
+    // The middle mission's load timer would have fired here.
+    await advance(1100);
+    expect(screen.queryByTestId('editor')).toBeNull();
+
+    await advance(500);
+    expect(screen.getByTestId('editor').textContent).toBe(missionBeforeMiddle.template);
   });
 });

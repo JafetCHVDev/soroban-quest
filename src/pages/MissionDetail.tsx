@@ -119,7 +119,7 @@ export default function MissionDetail() {
   useEffect(() => {
     setLoading(true);
     if (mission) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setCode(mission.template || "");
         clearTestResults();
         setHintIndex(-1);
@@ -133,9 +133,12 @@ export default function MissionDetail() {
           `Started mission: ${mission.title}`,
         );
       }, 1500);
-    } else {
-      setLoading(false);
+      // Cancel on mission change (e.g. N/P pressed during loading) so the
+      // previous mission's template never lands in the new mission's editor.
+      return () => clearTimeout(timer);
     }
+    setLoading(false);
+    return undefined;
   }, [missionId, mission, clearTestResults, closeVictory, resetLiveValidation]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
