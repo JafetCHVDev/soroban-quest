@@ -177,3 +177,8 @@
     display: none;
   }
 }
+
+/* Korean is spaced between words: do not break lines inside them. */
+:root:lang(ko) {
+  word-break: keep-all;
+}

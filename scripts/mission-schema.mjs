@@ -16,7 +16,7 @@ const STORAGE_OPERATIONS = ['get', 'set', 'has', 'remove'];
 const LOCALES = ['en', 'es'];
 // Every UI language (mirrors SUPPORTED_LANGS in src/i18n/languageBridge.ts).
 // Coverage is reported for each of these.
-export const TRANSLATION_LOCALES = ['en', 'es', 'fr', 'ja', 'zh-CN'];
+export const TRANSLATION_LOCALES = ['en', 'es', 'fr', 'ja', 'ko', 'zh-CN'];
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
