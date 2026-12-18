@@ -34,6 +34,7 @@ async function openMissionMapWithAllMissionsUnlocked(page: Page) {
   });
 
   await page.goto('/#/missions');
+  await page.reload();
   await page.waitForLoadState('networkidle');
   await expect(page.locator('h1.section-title')).toHaveText('Mission Map');
   await expect(page.locator('.mission-card').first()).toBeVisible();
