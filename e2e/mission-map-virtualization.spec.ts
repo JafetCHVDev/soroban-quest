@@ -6,10 +6,30 @@ async function openMissionMapWithAllMissionsUnlocked(page: Page) {
   const missionIds = await page.evaluate(async () => {
     const { missions } = await import('/src/data/missions.js');
     const missionIds = missions.map(({ id }) => id);
-    localStorage.setItem(
-      'soroban_quest_progress',
-      JSON.stringify({ completedMissions: missionIds }),
-    );
+    const profileSlot = {
+      id: 'player-1',
+      profile: { name: 'Stellar Guardian', avatar: '🛡️' },
+      progress: {
+        xp: 0,
+        gold: 0,
+        level: 1,
+        completedMissions: missionIds,
+        badges: [],
+        firstTryMissions: [],
+        currentMission: null,
+        missionAttempts: {},
+        streak: 0,
+        lastLogin: null,
+        purchasedItems: [],
+        xpBoostActive: false,
+        streakFreezeUsed: false,
+        inventory: { owned: [], equipped: [], hintTokens: 0 },
+        goldUnlockedHints: {},
+      },
+    };
+    localStorage.setItem('soroban_quest_profiles', JSON.stringify([profileSlot]));
+    localStorage.setItem('soroban_quest_active_profile', 'player-1');
+    localStorage.removeItem('soroban_quest_progress');
     return missionIds;
   });
 

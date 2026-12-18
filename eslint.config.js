@@ -133,6 +133,7 @@ export default [
       'src/systems/GameStateContext.tsx',
       'src/systems/storage.js',
       'src/systems/cloudSync.ts',
+      'src/types/index.ts',
       'src/**/__tests__/**/*.{js,jsx,ts,tsx}',
     ],
     rules: {
