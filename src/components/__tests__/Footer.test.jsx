@@ -1,8 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { LanguageProvider } from "../../i18n";
 import Footer from "../Footer.jsx";
@@ -108,18 +107,17 @@ describe("Footer", () => {
     expect(within(root).getByRole("link", { name: /Stellar Blog/ })).toBeTruthy();
   });
 
-  it("uses React Router for internal links so they update in-app location", async () => {
-    const user = userEvent.setup();
+  it("uses React Router for internal links so they update in-app location", () => {
     renderFooter("/profile");
     const root = footer();
 
-    await user.click(within(root).getByRole("link", { name: "Missions" }));
+    fireEvent.click(within(root).getByRole("link", { name: "Missions" }));
     expect(screen.getByTestId("location").textContent).toBe("/missions");
 
-    await user.click(within(root).getByRole("link", { name: "Home" }));
+    fireEvent.click(within(root).getByRole("link", { name: "Home" }));
     expect(screen.getByTestId("location").textContent).toBe("/");
 
-    await user.click(within(root).getByRole("link", { name: "Profile" }));
+    fireEvent.click(within(root).getByRole("link", { name: "Profile" }));
     expect(screen.getByTestId("location").textContent).toBe("/profile");
   });
 

@@ -5,11 +5,9 @@ import Footer from './components/Footer';
 import useScrollToTop from './hooks/useScrollToTop';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './systems/ToastContext';
-import { GameStateProvider } from './systems/GameStateContext';
+import { GameStateProvider, useGameState } from './systems/GameStateContext';
 import LoadingScreen from './components/LoadingScreen';
-import { loadProgress, saveProgress } from './systems/storage';
 import { updateStreak } from './systems/gameEngine';
-import { scheduleCloudSync } from './systems/cloudSync';
 import { useKeyboardShortcuts } from './systems/useKeyboardShortcuts';
 import { useTranslation } from './i18n/useTranslation';
 import KeyboardShortcuts from './components/KeyboardShortcuts';
@@ -37,6 +35,7 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 function AppContent(): ReactElement {
   const navigate = useNavigate();
   const { language, t } = useTranslation();
+  const { updateProgress, activeProfileId } = useGameState();
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [missionLocaleResult, setMissionLocaleResult] = useState<{
     language: string;
@@ -72,11 +71,8 @@ function AppContent(): ReactElement {
   useScrollToTop();
 
   useEffect(() => {
-    const state = loadProgress();
-    const newState = updateStreak(state);
-    saveProgress(newState);
-    scheduleCloudSync?.();
-  }, []);
+    updateProgress((prev) => updateStreak(prev));
+  }, [updateProgress, activeProfileId]);
 
   // Register global keyboard shortcuts handler
   useKeyboardShortcuts({

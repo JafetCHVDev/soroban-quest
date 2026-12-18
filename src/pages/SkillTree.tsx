@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-/* eslint-disable react-hooks/set-state-in-effect */
 
-import { loadProgress } from '../systems/storage';
+import { useGameState } from '../systems/GameStateContext';
 import { useTranslation } from '../i18n/useTranslation';
 import './SkillTree.css';
 import useDocumentTitle from '../systems/useDocumentTitle';
@@ -44,7 +43,8 @@ interface SelectedConcept {
 export default function SkillTree() {
   const { t, language } = useTranslation();
   useDocumentTitle('Skill Tree');
-  const [completedMissions, setCompletedMissions] = useState<string[]>([]);
+  const { progress } = useGameState();
+  const completedMissions = progress.completedMissions || [];
   const [selectedConcept, setSelectedConcept] = useState<SelectedConcept | null>(null);
   const [hoveredConcept, setHoveredConcept] = useState<string | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -60,12 +60,6 @@ export default function SkillTree() {
     () => getAllMissions(language),
     [language],
   );
-
-  useEffect(() => {
-    /* eslint-disable-next-line react-hooks/set-state-in-effect */
-    const progress = loadProgress();
-    setCompletedMissions(progress.completedMissions || []);
-  }, []);
 
   // Focus trap + Escape for the concept detail modal
   useEffect(() => {

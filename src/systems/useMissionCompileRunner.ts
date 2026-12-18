@@ -6,11 +6,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { runTests } from "./testRunner";
-import { loadProgress, saveProgress } from "./storage";
+import { useGameState } from "./GameStateContext";
 import { recordAttempt } from "./gameEngine";
 import { playSound, SOUND_TYPES } from "./soundManager";
 import { getWasmCompiler, WasmCompiler, COMPILE_MARKER_OWNER } from "./wasmCompiler";
-import { completeMissionWithDailyBonus } from "./missionCompletion";
+import { completeMissionWithDailyBonus, type MissionCompletionResult } from "./missionCompletion";
 import type { SetEditorMarkers } from "./useMonacoMarkers";
 import type { ToastContextValue } from "./ToastContext";
 import type { VictoryData } from "./useVictoryModal";
@@ -68,6 +68,7 @@ export function useMissionCompileRunner({
   const [isCompiling, setIsCompiling] = useState(false);
   const terminalBodyRef = useRef<HTMLDivElement | null>(null);
   const compilerRef = useRef<WasmCompiler | null>(null);
+  const { updateProgress } = useGameState();
 
   // Auto-scroll terminal
   useEffect(() => {
@@ -93,9 +94,7 @@ export function useMissionCompileRunner({
     setTestResults([]);
     setActiveTab("tests");
 
-    let state = loadProgress();
-    state = missionId ? recordAttempt(state, missionId) : state;
-    saveProgress(state);
+    updateProgress((prev) => (missionId ? recordAttempt(prev, missionId) : prev));
 
     const resultCollector: TerminalLine[] = [];
     const addResult = (result: TerminalLine): void => {
@@ -119,19 +118,24 @@ export function useMissionCompileRunner({
       if (showToast) showToast(t("missionDetail.toasts.validated"), "success");
       await delay(500);
 
-      const { newState, bonusXp } = completeMissionWithDailyBonus(
-        missionId,
-        mission.xpReward,
-        language,
-      );
+      let completion: MissionCompletionResult | null = null;
+      updateProgress((prev) => {
+        completion = completeMissionWithDailyBonus(
+          prev,
+          missionId,
+          mission.xpReward,
+          language,
+        );
+        return completion.newState.alreadyCompleted ? prev : completion.newState;
+      });
 
-      if (!newState.alreadyCompleted) {
-        saveProgress(newState);
+      const resolvedCompletion = completion as MissionCompletionResult | null;
+      if (resolvedCompletion && !resolvedCompletion.newState.alreadyCompleted) {
         onVictory({
-          xp: mission.xpReward + bonusXp,
-          leveledUp: Boolean(newState.leveledUp),
-          newLevel: newState.level,
-          newBadges: newState.newBadges || [],
+          xp: mission.xpReward + resolvedCompletion.bonusXp,
+          leveledUp: Boolean(resolvedCompletion.newState.leveledUp),
+          newLevel: resolvedCompletion.newState.level,
+          newBadges: resolvedCompletion.newState.newBadges || [],
         });
       } else {
         addResult({
@@ -146,7 +150,7 @@ export function useMissionCompileRunner({
     }
 
     setIsRunning(false);
-  }, [code, mission, missionId, language, isRunning, showToast, t, setActiveTab, onVictory]);
+  }, [code, mission, missionId, language, isRunning, showToast, t, setActiveTab, onVictory, updateProgress]);
 
   const handleCompileAndRun = useCallback(async () => {
     if (isCompiling || isRunning || !mission) return;

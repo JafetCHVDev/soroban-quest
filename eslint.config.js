@@ -89,12 +89,54 @@ export default [
       ],
 
       'no-console': 'off',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: './systems/storage',
+              importNames: ['loadProgress', 'saveProgress', 'resetProgress'],
+              message:
+                'Read and write progress through GameStateContext (useGameState) instead of importing storage directly.',
+            },
+            {
+              name: '../systems/storage',
+              importNames: ['loadProgress', 'saveProgress', 'resetProgress'],
+              message:
+                'Read and write progress through GameStateContext (useGameState) instead of importing storage directly.',
+            },
+            {
+              name: './storage',
+              importNames: ['loadProgress', 'saveProgress', 'resetProgress'],
+              message:
+                'Read and write progress through GameStateContext (useGameState) instead of importing storage directly.',
+            },
+            {
+              name: '@systems/storage',
+              importNames: ['loadProgress', 'saveProgress', 'resetProgress'],
+              message:
+                'Read and write progress through GameStateContext (useGameState) instead of importing storage directly.',
+            },
+          ],
+        },
+      ],
       ...prettier.rules,
     },
     settings: {
       react: {
         version: 'detect',
       },
+    },
+  },
+  {
+    files: [
+      'src/systems/GameStateContext.tsx',
+      'src/systems/storage.js',
+      'src/systems/cloudSync.ts',
+      'src/**/__tests__/**/*.{js,jsx,ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': 'off',
     },
   },
   {
