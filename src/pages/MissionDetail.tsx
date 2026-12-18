@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 import Editor from "../components/LazyMonacoEditor";
-import { getMissionById, getNextMission } from "../systems/missionLoader";
+import { getMissionById, getNextMission, getPreviousMission } from "../systems/missionLoader";
 import {
   HINT_GOLD_COST,
   getHintTokenCount,
@@ -110,7 +110,7 @@ export default function MissionDetail() {
     [missionId, language],
   );
   const previousMissionItem = useMemo(
-    () => missionId ? getMissionById(String(Number(missionId) - 1), language) : null,
+    () => missionId ? getPreviousMission(missionId, language) : null,
     [missionId, language],
   );
 
