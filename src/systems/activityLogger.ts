@@ -2,7 +2,11 @@
    Activity Logger — Quest Journal System
    ========================================== */
 
-const LOG_KEY = "soroban_quest_activity_log";
+const LEGACY_LOG_KEY = "soroban_quest_activity_log";
+const LOG_KEY_PREFIX = `${LEGACY_LOG_KEY}_`;
+const MIGRATION_KEY = `${LEGACY_LOG_KEY}_profile_migration_complete`;
+const ACTIVE_PROFILE_KEY = "soroban_quest_active_profile";
+const PROFILES_KEY = "soroban_quest_profiles";
 const MAX_LOG_SIZE = 200;
 
 export interface ActivityEntry {
@@ -29,6 +33,44 @@ export const ACTIVITY_TYPES = {
   SHOP_PURCHASE: "SHOP_PURCHASE",
 };
 
+function getActiveProfileId(): string {
+  const activeProfileId = localStorage.getItem(ACTIVE_PROFILE_KEY);
+  if (activeProfileId) return activeProfileId;
+
+  try {
+    const profiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || "[]");
+    return profiles[0]?.id || "player-1";
+  } catch {
+    return "player-1";
+  }
+}
+
+function getProfileLogKey(profileId: string): string {
+  return `${LOG_KEY_PREFIX}${profileId}`;
+}
+
+function migrateLegacyLog(profileId: string): void {
+  if (localStorage.getItem(MIGRATION_KEY) === "true") return;
+
+  const legacyData = localStorage.getItem(LEGACY_LOG_KEY);
+  if (legacyData) {
+    try {
+      const parsed: unknown = JSON.parse(legacyData);
+      if (Array.isArray(parsed)) {
+        localStorage.setItem(
+          getProfileLogKey(profileId),
+          JSON.stringify(parsed.slice(0, MAX_LOG_SIZE))
+        );
+      }
+    } catch {
+      // Discard malformed legacy data and complete the one-time migration.
+    }
+  }
+
+  localStorage.setItem(MIGRATION_KEY, "true");
+  localStorage.removeItem(LEGACY_LOG_KEY);
+}
+
 /**
  * Logs a new activity to localStorage
  * @param type - Use ACTIVITY_TYPES
@@ -41,6 +83,8 @@ export function logActivity(
   message = ""
 ): void {
   try {
+    const profileId = getActiveProfileId();
+    migrateLegacyLog(profileId);
     const log = getActivityLog();
 
     const newEntry: ActivityEntry = {
@@ -54,7 +98,10 @@ export function logActivity(
     // Prepend to show newest first, then trim to max size
     const updatedLog = [newEntry, ...log].slice(0, MAX_LOG_SIZE);
 
-    localStorage.setItem(LOG_KEY, JSON.stringify(updatedLog));
+    localStorage.setItem(
+      getProfileLogKey(profileId),
+      JSON.stringify(updatedLog)
+    );
 
     // Dispatch custom event for real-time UI updates if needed
     if (typeof window !== "undefined") {
@@ -73,7 +120,9 @@ export function logActivity(
  */
 export function getActivityLog(): ActivityEntry[] {
   try {
-    const data = localStorage.getItem(LOG_KEY);
+    const profileId = getActiveProfileId();
+    migrateLegacyLog(profileId);
+    const data = localStorage.getItem(getProfileLogKey(profileId));
     if (!data) return [];
 
     const parsed: unknown = JSON.parse(data);
@@ -87,5 +136,7 @@ export function getActivityLog(): ActivityEntry[] {
  * Clears the activity log
  */
 export function clearLog(): void {
-  localStorage.removeItem(LOG_KEY);
+  const profileId = getActiveProfileId();
+  migrateLegacyLog(profileId);
+  localStorage.removeItem(getProfileLogKey(profileId));
 }
