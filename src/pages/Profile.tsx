@@ -60,6 +60,16 @@ export default function Profile() {
   const [name, setName] = useState(profile.name || '');
   const [avatar, setAvatar] = useState(profile.avatar || '🛡️');
 
+  // The edit draft belongs to one profile: when another profile becomes
+  // active, start from that profile's values so an unsaved choice (e.g. a
+  // pack avatar) is never saved onto it.
+  const [draftProfileId, setDraftProfileId] = useState(activeProfileId);
+  if (draftProfileId !== activeProfileId) {
+    setDraftProfileId(activeProfileId);
+    setName(profile.name || '');
+    setAvatar(profile.avatar || '🛡️');
+  }
+
   const [importStatus, setImportStatus] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 

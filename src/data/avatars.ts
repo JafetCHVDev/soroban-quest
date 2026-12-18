@@ -6,7 +6,7 @@
  * per profile, once its item id is in `inventory.owned`.
  */
 
-export const avatars: readonly string[] = [
+export const avatars = [
   '🧙‍♂️',
   '⚔️',
   '🛡️',
@@ -21,17 +21,11 @@ export const avatars: readonly string[] = [
   '🦊',
 ] as const;
 
-export interface AvatarPack {
-  /** Shop item id that unlocks the pack. */
-  id: string;
-  /** Translation key of the pack name (shared with the Shop). */
-  nameKey: string;
-  avatars: readonly string[];
-}
-
-export const AVATAR_PACKS: readonly AvatarPack[] = [
+export const AVATAR_PACKS = [
   {
+    /** Shop item id that unlocks the pack. */
     id: 'avatar-pack-1',
+    /** Translation key of the pack name (shared with the Shop). */
     nameKey: 'shop.items.avatarPack1',
     avatars: ['🦄', '🐺', '🦉', '🐙', '🦁'],
   },
@@ -42,42 +36,53 @@ export const AVATAR_PACKS: readonly AvatarPack[] = [
   },
 ] as const;
 
-export const AVATAR_PACK_IDS: readonly string[] = AVATAR_PACKS.map((pack) => pack.id);
+export type AvatarPack = (typeof AVATAR_PACKS)[number];
+export type AvatarPackId = AvatarPack['id'];
+export type FreeAvatar = (typeof avatars)[number];
+export type PackAvatar = AvatarPack['avatars'][number];
+/** Any known avatar, free or from a pack. */
+export type Avatar = FreeAvatar | PackAvatar;
+
+export const AVATAR_PACK_IDS: readonly AvatarPackId[] = AVATAR_PACKS.map((pack) => pack.id);
 
 /** Every avatar, free and from packs. */
-export const allAvatars: readonly string[] = [
+export const allAvatars: readonly Avatar[] = [
   ...avatars,
   ...AVATAR_PACKS.flatMap((pack) => pack.avatars),
 ];
 
-export type Avatar = string;
+const FREE_AVATARS: ReadonlySet<string> = new Set(avatars);
+const KNOWN_AVATARS: ReadonlySet<string> = new Set(allAvatars);
+const PACK_IDS: ReadonlySet<string> = new Set(AVATAR_PACK_IDS);
 
 /**
  * Validate if a string is a known avatar (free or from any pack).
  * Use `isAvatarUnlocked` to check whether a profile may pick it.
  */
 export function isValidAvatar(avatar: string): avatar is Avatar {
-  return allAvatars.includes(avatar);
+  return KNOWN_AVATARS.has(avatar);
 }
 
 /** True when the item id is an avatar pack (owning it is enough, no Equip). */
-export function isAvatarPack(itemId: string): boolean {
-  return AVATAR_PACK_IDS.includes(itemId);
+export function isAvatarPack(itemId: string): itemId is AvatarPackId {
+  return PACK_IDS.has(itemId);
 }
 
 /** The pack an avatar belongs to, or null for free avatars and unknown values. */
 export function getAvatarPack(avatar: string): AvatarPack | null {
-  return AVATAR_PACKS.find((pack) => pack.avatars.includes(avatar)) ?? null;
+  return (
+    AVATAR_PACKS.find((pack) => (pack.avatars as readonly string[]).includes(avatar)) ?? null
+  );
 }
 
 /** True when a profile owning `ownedItems` may select `avatar`. */
 export function isAvatarUnlocked(avatar: string, ownedItems: readonly string[] = []): boolean {
-  if (avatars.includes(avatar)) return true;
+  if (FREE_AVATARS.has(avatar)) return true;
   const pack = getAvatarPack(avatar);
   return pack !== null && ownedItems.includes(pack.id);
 }
 
 /** All avatars a profile owning `ownedItems` may select, free ones first. */
-export function getUnlockedAvatars(ownedItems: readonly string[] = []): string[] {
+export function getUnlockedAvatars(ownedItems: readonly string[] = []): Avatar[] {
   return allAvatars.filter((avatar) => isAvatarUnlocked(avatar, ownedItems));
 }
