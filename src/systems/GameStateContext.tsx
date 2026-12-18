@@ -102,15 +102,6 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
     setActiveProfileState(nextActiveProfileId);
   }, []);
 
-  useEffect(() => {
-    authService.initialize();
-    if (authService.isAuthenticated()) {
-      void Promise.resolve(cloudSyncService.syncFromCloud()).then((synced) => {
-        if (synced) refreshActiveState();
-      });
-    }
-  }, [refreshActiveState]);
-
   // Another tab saved progress or switched profile: show what it stored.
   // Read the profile slots directly instead of loadProgress(): that tab's
   // writes arrive one key at a time, and loadProgress() could copy a
@@ -153,6 +144,18 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
     setProfiles(loadProfiles());
     scheduleCloudSync();
   }, []);
+
+  useEffect(() => {
+    // Show restored progress as soon as a sync brings it back.
+    const unsubscribe = cloudSyncService.onRestore(refreshActiveState);
+    authService.initialize();
+    if (authService.isAuthenticated()) {
+      cloudSyncService.sync({ automatic: true }).catch((error: unknown) => {
+        console.error('Failed to sync with the saved copy:', error);
+      });
+    }
+    return unsubscribe;
+  }, [refreshActiveState]);
 
   const updateProfile = useCallback((updater: ProfileUpdater): void => {
     const current = profileRef.current;
