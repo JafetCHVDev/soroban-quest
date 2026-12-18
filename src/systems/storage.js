@@ -1,4 +1,9 @@
-import { BADGES, getDefaultState, getLevelFromXP, xpForLevel } from "./gameEngine";
+import { getDefaultState, getLevelFromXP, HINT_TOKEN_ID, xpForLevel } from "./gameEngine";
+import {
+  ACHIEVEMENTS,
+  normalizeAchievementIds,
+  LEGACY_ACHIEVEMENT_STORAGE_KEYS,
+} from "./achievements";
 export { getDefaultState };
 
 /* =========================
@@ -10,6 +15,46 @@ const PROFILES_KEY = "soroban_quest_profiles";
 const ACTIVE_PROFILE_KEY = "soroban_quest_active_profile";
 export const MAX_PROFILES = 5;
 
+/**
+ * Normalise the persisted inventory.
+ *
+ * Hint Tokens are consumable, so their quantity is stored as the integer
+ * `inventory.hintTokens` rather than as an owned boolean. Saves written before
+ * that migration only know `hint-token` as a purchased/owned item; those are
+ * converted into a single token so existing players keep what they bought.
+ */
+function migrateInventory(progress) {
+  const source = progress && typeof progress === "object" ? progress : {};
+  const inventory =
+    source.inventory && typeof source.inventory === "object" && !Array.isArray(source.inventory)
+      ? source.inventory
+      : {};
+  const legacyItems = Array.isArray(source.purchasedItems) ? source.purchasedItems : [];
+  const owned = Array.isArray(inventory.owned) ? inventory.owned : legacyItems;
+  const equipped = Array.isArray(inventory.equipped) ? inventory.equipped : [];
+
+  const legacyOwnedToken = owned.includes(HINT_TOKEN_ID) || legacyItems.includes(HINT_TOKEN_ID);
+  const hintTokens =
+    Number.isInteger(inventory.hintTokens) && inventory.hintTokens >= 0
+      ? inventory.hintTokens
+      : legacyOwnedToken
+        ? 1
+        : 0;
+
+  return {
+    ...source,
+    inventory: {
+      ...inventory,
+      owned: owned.filter((id) => id !== HINT_TOKEN_ID),
+      equipped: equipped.filter((id) => id !== HINT_TOKEN_ID),
+      hintTokens,
+    },
+    ...(Array.isArray(source.purchasedItems)
+      ? { purchasedItems: source.purchasedItems.filter((id) => id !== HINT_TOKEN_ID) }
+      : {}),
+  };
+}
+
 function createDefaultProfileSlot(index = 0, overrides = {}) {
   const id = overrides.id || `player-${index + 1}`;
   return {
@@ -19,11 +64,88 @@ function createDefaultProfileSlot(index = 0, overrides = {}) {
       name: index === 0 ? defaultProfile.name : `Player ${index + 1}`,
       ...(overrides.profile || {}),
     },
-    progress: {
-      ...getDefaultState(),
-      ...(overrides.progress || {}),
-    },
+    progress: withNormalizedAchievements(
+      migrateInventory({
+        ...getDefaultState(),
+        ...(overrides.progress || {}),
+      })
+    ),
   };
+}
+
+// Achievement unlocks live only in `progress.badges`. Normalize every state
+// that passes through a profile slot so ids from the retired achievement
+// system (and duplicates) are collapsed to the unified ids.
+function withNormalizedAchievements(progress) {
+  return { ...progress, badges: normalizeAchievementIds(progress.badges) };
+}
+
+function readLegacyAchievementUnlocks() {
+  const [key] = LEGACY_ACHIEVEMENT_STORAGE_KEYS;
+  const raw = localStorage.getItem(key);
+  if (raw === null || raw === undefined) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return normalizeAchievementIds(parsed?.unlocked);
+  } catch {
+    return [];
+  }
+}
+
+function clearLegacyAchievementStore() {
+  for (const key of LEGACY_ACHIEVEMENT_STORAGE_KEYS) {
+    localStorage.removeItem(key);
+  }
+}
+
+/**
+ * One-time migration from the retired achievementEngine, which stored its
+ * unlocks under a separate (profile-agnostic) localStorage key. Unlocks are
+ * merged into the active profile's `badges` and the old keys are removed.
+ * Returns true when a legacy store was found and migrated.
+ */
+export function migrateLegacyAchievements() {
+  let legacyUnlocks;
+  try {
+    legacyUnlocks = readLegacyAchievementUnlocks();
+  } catch {
+    return false;
+  }
+  if (legacyUnlocks === null) return false;
+
+  try {
+    if (legacyUnlocks.length > 0) {
+      // Same fallback loadProgress uses when the stored active id is stale.
+      const activeProfileId = getActiveProfileSlot().id;
+      // Read the latest profiles immediately before writing so the
+      // synchronous read-modify-write uses the current state.
+      const profiles = loadProfiles();
+      if (!profiles.some((slot) => slot.id === activeProfileId)) {
+        // Nowhere to put the unlocks: keep the legacy store for a later retry.
+        return false;
+      }
+      const updated = profiles.map((slot) =>
+        slot.id === activeProfileId
+          ? {
+              ...slot,
+              progress: {
+                ...slot.progress,
+                badges: normalizeAchievementIds([
+                  ...(slot.progress?.badges || []),
+                  ...legacyUnlocks,
+                ]),
+              },
+            }
+          : slot
+      );
+      saveProfiles(updated);
+    }
+    clearLegacyAchievementStore();
+    return true;
+  } catch (e) {
+    console.error("Failed to migrate legacy achievements:", e);
+    return false;
+  }
 }
 
 function sanitizeProfileSlot(slot, index) {
@@ -65,7 +187,7 @@ function readLegacyProgress() {
       };
     }
     
-    return { ...getDefaultState(), ...parsed };
+    return withNormalizedAchievements(migrateInventory({ ...getDefaultState(), ...parsed }));
   } catch {
     return null;
   }
@@ -98,7 +220,10 @@ function syncActiveProgressFromLegacy(progress) {
   const profiles = loadProfiles();
   const updated = profiles.map((slot) =>
     slot.id === activeProfileId
-      ? { ...slot, progress: { ...getDefaultState(), ...cleanProgress(progress) } }
+      ? {
+          ...slot,
+          progress: migrateInventory({ ...getDefaultState(), ...cleanProgress(progress) }),
+        }
       : slot
   );
   persistProfiles(updated);
@@ -330,6 +455,13 @@ function validateImportState(state, errors, missionIds, badgeIds) {
   if (inventory !== undefined && checkPlainObject(errors, "state.inventory", inventory)) {
     const ownedValid = checkArray(errors, "state.inventory.owned", inventory.owned);
     const equippedValid = checkArray(errors, "state.inventory.equipped", inventory.equipped);
+    if (inventory.hintTokens !== undefined) {
+      checkNumber(errors, "state.inventory.hintTokens", inventory.hintTokens, {
+        min: 0,
+        max: MAX_IMPORT_ARRAY_LENGTH,
+        integer: true,
+      });
+    }
     if (ownedValid && equippedValid) {
       const owned = new Set(inventory.owned);
       const unowned = inventory.equipped.filter((item) => !owned.has(item));
@@ -350,12 +482,16 @@ function validateImportState(state, errors, missionIds, badgeIds) {
 /**
  * Validate a parsed import file before it is written to persisted state.
  * `options.missionIds` (missions and theory quests) enables the completed
- * mission id check; `options.badgeIds` defaults to the badges in gameEngine.
+ * mission id check; `options.badgeIds` defaults to every achievement id
+ * (including legacy ids, so old export files still validate).
  */
 export function validateImportData(data, options = {}) {
   const errors = [];
   const missionIds = options.missionIds ? new Set(options.missionIds) : null;
-  const badgeIds = new Set(options.badgeIds ?? BADGES.map((badge) => badge.id));
+  const badgeIds = new Set(
+    options.badgeIds ??
+      ACHIEVEMENTS.flatMap((achievement) => [achievement.id, ...(achievement.legacyIds ?? [])])
+  );
 
   if (!data) {
     errors.push("Data is empty or null");
@@ -406,6 +542,7 @@ async function loadKnownMissionIds() {
    PROGRESS
 ========================= */
 export function loadProgress() {
+  migrateLegacyAchievements();
   const activeSlot = getActiveProfileSlot();
   const legacyProgress = readLegacyProgress();
 
@@ -425,7 +562,10 @@ export function saveProgress(state) {
     const profiles = loadProfiles();
     const updated = profiles.map((slot) =>
       slot.id === activeProfileId
-        ? { ...slot, progress: { ...getDefaultState(), ...cleanProgress(state) } }
+        ? {
+          ...slot,
+          progress: migrateInventory({ ...getDefaultState(), ...cleanProgress(state) }),
+        }
         : slot
     );
     saveProfiles(updated);
@@ -436,6 +576,7 @@ export function saveProgress(state) {
 
 export function resetProgress() {
   localStorage.removeItem(PROGRESS_KEY);
+  clearLegacyAchievementStore();
   const activeProfileId = getActiveProfileId();
   const defaultState = getDefaultState();
   const profiles = loadProfiles().map((slot) =>
@@ -571,6 +712,7 @@ export function mergeProgress(local, imported) {
   for (const field of MERGE_UNION_FIELDS) {
     merged[field] = unionArray(a[field], b[field]);
   }
+  merged.badges = normalizeAchievementIds(merged.badges);
 
   for (const field of MERGE_OR_FIELDS) {
     merged[field] = Boolean(a[field]) || Boolean(b[field]);
@@ -611,7 +753,10 @@ export function mergeProgress(local, imported) {
  * fields) so the player sees the combined result before committing.
  */
 export function summarizeMerge(local, imported) {
-  const before = { ...getDefaultState(), ...cleanProgress(local || {}) };
+  const before = withNormalizedAchievements({
+    ...getDefaultState(),
+    ...cleanProgress(local || {}),
+  });
   const after = mergeProgress(local, imported);
 
   const countField = (field) => {

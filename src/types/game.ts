@@ -58,6 +58,7 @@ export interface MissionLocale {
  */
 export interface Mission {
   id: string;
+  type?: 'mission';
   chapter: number;
   order: number;
   difficulty: Difficulty;
@@ -66,7 +67,10 @@ export interface Mission {
   solution: string;
   checks: Check[];
   conceptsIntroduced: string[];
-  i18n: Partial<Record<Language, MissionLocale>>;
+  i18n?: Partial<Record<Language, MissionLocale>>;
+  campaign?: string | number;
+  completed?: boolean;
+  standalone?: boolean;
 }
 
 /**
@@ -144,6 +148,8 @@ export interface GameState {
   inventory?: {
     owned: string[];
     equipped: string[];
+    /** Consumable Hint Token count (absent on saves from before the migration). */
+    hintTokens?: number;
   };
   goldUnlockedHints?: Record<string, number[]>;
   dailyChallengeCompletedDates?: string[];

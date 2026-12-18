@@ -23,7 +23,8 @@
     "completed": "完了しました",
     "locked": "ロック",
     "unlocked": "ロック解除",
-    "skipToContent": "メインコンテンツにスキップ"
+    "skipToContent": "メインコンテンツにスキップ",
+    "missionLocaleError": "ミッションの翻訳を読み込めませんでした。英語のミッション内容を表示しています。"
   },
   "shortcuts": {
     "title": "キーボードショートカット",
@@ -275,6 +276,14 @@
     "profileCount": "{{count}} プロフィール",
     "active": "アクティブ",
     "switch": "切り替え",
+    "tabs": {
+      "ariaLabel": "ランキングのカテゴリー",
+      "xp": "XP",
+      "missions": "完了したミッション",
+      "streak": "現在の連続記録",
+      "badges": "獲得したバッジ",
+      "gold": "ゴールド"
+    },
     "columns": {
       "rank": "順位",
       "player": "プレイヤー",
@@ -282,6 +291,8 @@
       "level": "レベル",
       "missions": "ミッション",
       "badges": "バッジ",
+      "streak": "連続記録",
+      "gold": "ゴールド",
       "status": "ステータス"
     }
   },
@@ -457,6 +468,10 @@
       "goldHintTitle": "{{cost}} ゴールドを使って次のヒントをすぐに表示",
       "goldHintInsufficient": "ゴールドが不足しています — このヒントのアンロックには {{cost}} 必要です",
       "goldHintUnlocked": "🪙 ヒント（アンロック済み）",
+      "useToken": "💡 トークン使用（{{count}}）",
+      "useTokenTitle": "ヒントトークンを1枚使って次のヒントを表示します",
+      "useTokenEmpty": "ヒントトークンがありません — ショップで購入してください",
+      "useTokenUnlocked": "💡 ヒント（アンロック済み）",
       "solution": "👁️ 解答",
       "run": "▶ テスト実行",
       "running": "実行中…",
@@ -512,6 +527,8 @@
       "hintUnlocked": "ヒント {{index}} がアンロック",
       "hintGoldUnlocked": "ヒント {{index}} を {{cost}} ゴールドでアンロックしました",
       "hintInsufficientGold": "ゴールドが不足しています — このヒントのアンロックには {{cost}} 必要です",
+      "hintTokenUnlocked": "ヒント {{index}} をヒントトークンでアンロックしました",
+      "hintTokenMissing": "ヒントトークンがありません — ショップで購入してください",
       "codeReset": "コードをテンプレートにリセット",
       "solutionLoaded": "解答をエディターに読み込み"
     },
@@ -667,6 +684,34 @@
     "chapter_7": {
       "name": "セキュリティセンチネル",
       "description": "チャプター7のすべてのミッションを完了"
+    },
+    "journeyman": {
+      "name": "ジャーニーマン",
+      "description": "10個のミッションを完了"
+    },
+    "xp_500": {
+      "name": "XPコレクター",
+      "description": "500 XPを獲得"
+    },
+    "xp_2000": {
+      "name": "XPマグネイト",
+      "description": "2000 XPを獲得"
+    },
+    "perfectionist": {
+      "name": "パーフェクショニスト",
+      "description": "5個のミッションを一発でクリア"
+    },
+    "streak_starter": {
+      "name": "ストリークスターター",
+      "description": "3日間連続でログイン"
+    },
+    "dedicated": {
+      "name": "献身",
+      "description": "7日間連続でログイン"
+    },
+    "committed": {
+      "name": "不屈",
+      "description": "30日間連続でログイン"
     }
   },
   "shop": {
@@ -700,7 +745,9 @@
     "purchaseSuccess": "{{item}}を正常に購入しました！",
     "empty": "このカテゴリにアイテムが見つかりません",
     "ariaPurchase": "{{item}}を{{price}}ゴールドで購入",
-    "ariaPurchased": "{{item}} - 既に購入済み"
+    "ariaPurchased": "{{item}} - 既に購入済み",
+    "hintTokensLabel": "ヒントトークン",
+    "hintTokensCount": "ヒントトークン：{{count}}"
   },
   "onboarding": {
     "step1": {
