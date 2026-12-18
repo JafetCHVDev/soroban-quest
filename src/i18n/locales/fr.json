@@ -217,13 +217,19 @@
     "aria": {
       "selectAvatar": "Sélectionner l'avatar {{avatar}}",
       "completedListing": "Liste des missions terminées",
-      "completedEntry": "{{title}}, {{xp}} XP gagnés"
+      "completedEntry": "{{title}}, {{xp}} XP gagnés",
+      "lockedAvatar": "Avatar {{avatar}}, verrouillé. Achetez {{pack}} dans la Boutique pour le débloquer"
     },
     "editPanel": {
       "title": "Modifier le profil",
       "nameLabel": "Nom de l'aventurier",
       "avatarLegend": "Choisissez un avatar",
-      "namePlaceholder": "Saisir un nom"
+      "namePlaceholder": "Saisir un nom",
+      "freeAvatars": "Avatars gratuits",
+      "lockedPackHint": "Achetez {{pack}} dans la Boutique pour débloquer ces avatars"
+    },
+    "inventory": {
+      "avatarPackOwned": "Ses avatars sont débloqués. Choisissez-en un dans Modifier le profil."
     },
     "selector": {
       "title": "Profil actif",

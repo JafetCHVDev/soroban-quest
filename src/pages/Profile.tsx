@@ -14,7 +14,7 @@ import {
 import { getXPProgress } from '../systems/gameEngine';
 import { ACHIEVEMENTS } from '../systems/achievements';
 import { getAllMissions } from '../systems/missionLoader';
-import { avatars } from '../data/avatars';
+import { avatars, AVATAR_PACKS, isAvatarPack, isAvatarUnlocked } from '../data/avatars';
 import {
   getVolume,
   setVolume,
@@ -71,6 +71,9 @@ export default function Profile() {
     'Sign in to sync progress across browsers. Progress stays on this device until you opt in.',
   );
 
+  // Inventory is part of the active profile's progress, so pack unlocks are per profile.
+  const ownedItems = state.inventory?.owned ?? [];
+
   const xpProgress = getXPProgress(state);
   const rankIndex = Math.min(Math.max(state.level - 1, 0), MAX_RANK_INDEX);
   const rankTitle = t(`ranks.${rankIndex}`);
@@ -122,9 +125,11 @@ export default function Profile() {
 
   /* ---------------- SAVE PROFILE ---------------- */
   const saveUserProfile = () => {
+    // Never save a locked pack avatar (keeps an existing one, e.g. from an import).
+    const canUseAvatar = isAvatarUnlocked(avatar, ownedItems) || avatar === profile.avatar;
     const updated = {
       name: name.trim() || 'Player',
-      avatar,
+      avatar: canUseAvatar ? avatar : profile.avatar,
     };
 
     updateProfile(updated);
@@ -434,7 +439,10 @@ export default function Profile() {
             <legend className="text-sm font-semibold mb-2">
               {t('profile.editPanel.avatarLegend')}
             </legend>
-            <div className="grid grid-cols-6 gap-2">
+            <p id="free-avatars-label" className="text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
+              {t('profile.editPanel.freeAvatars')}
+            </p>
+            <div className="grid grid-cols-6 gap-2" role="group" aria-labelledby="free-avatars-label">
               {avatars.map((a) => (
                 <button
                   type="button"
@@ -452,6 +460,48 @@ export default function Profile() {
                 </button>
               ))}
             </div>
+
+            {AVATAR_PACKS.map((pack) => {
+              const unlocked = ownedItems.includes(pack.id);
+              const packName = t(pack.nameKey);
+              const labelId = `${pack.id}-label`;
+              return (
+                <div key={pack.id} className="mt-3" data-testid={`${pack.id}-avatars`}>
+                  <p id={labelId} className="text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
+                    {unlocked ? packName : `🔒 ${t('profile.editPanel.lockedPackHint', { pack: packName })}`}
+                  </p>
+                  <div className="grid grid-cols-6 gap-2" role="group" aria-labelledby={labelId}>
+                    {pack.avatars.map((a) => (
+                      <button
+                        type="button"
+                        key={a}
+                        onClick={() => {
+                          if (unlocked) setAvatar(a);
+                        }}
+                        className="text-2xl p-2 rounded transition"
+                        aria-label={
+                          unlocked
+                            ? t('profile.aria.selectAvatar', { avatar: a })
+                            : t('profile.aria.lockedAvatar', { avatar: a, pack: packName })
+                        }
+                        aria-pressed={unlocked ? avatar === a : undefined}
+                        aria-disabled={unlocked ? undefined : true}
+                        title={unlocked ? undefined : t('profile.editPanel.lockedPackHint', { pack: packName })}
+                        style={{
+                          backgroundColor: unlocked && avatar === a ? 'var(--cyan-dim)' : 'var(--bg-glass)',
+                          transform: unlocked && avatar === a ? 'scale(1.1)' : 'none',
+                          opacity: unlocked ? 1 : 0.4,
+                          filter: unlocked ? 'none' : 'grayscale(1)',
+                          cursor: unlocked ? 'pointer' : 'not-allowed',
+                        }}
+                      >
+                        {a}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </fieldset>
 
           {/* ACTIONS */}
@@ -499,13 +549,20 @@ export default function Profile() {
           return (
             <div key={itemId} className="card p-4">
               <h4>{itemId}</h4>
-              <button
-                type="button"
-                className={`btn ${isEquipped ? 'btn-ghost' : 'btn-primary'}`}
-                onClick={() => isEquipped ? unequipItem(itemId) : equipItem(itemId)}
-              >
-                {isEquipped ? 'Unequip' : 'Equip'}
-              </button>
+              {isAvatarPack(itemId) ? (
+                // Owning a pack is enough: its avatars show up in the profile editor.
+                <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                  {t('profile.inventory.avatarPackOwned')}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  className={`btn ${isEquipped ? 'btn-ghost' : 'btn-primary'}`}
+                  onClick={() => isEquipped ? unequipItem(itemId) : equipItem(itemId)}
+                >
+                  {isEquipped ? 'Unequip' : 'Equip'}
+                </button>
+              )}
             </div>
           );
         })}

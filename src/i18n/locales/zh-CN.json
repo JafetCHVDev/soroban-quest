@@ -212,13 +212,19 @@
     "aria": {
       "selectAvatar": "选择头像 {{avatar}}",
       "completedListing": "已完成任务列表",
-      "completedEntry": "{{title}}，获得 {{xp}} XP"
+      "completedEntry": "{{title}}，获得 {{xp}} XP",
+      "lockedAvatar": "头像 {{avatar}} 已锁定。在商店购买{{pack}}即可解锁"
     },
     "editPanel": {
       "title": "编辑资料",
       "nameLabel": "冒险者名称",
       "avatarLegend": "选择头像",
-      "namePlaceholder": "输入名称"
+      "namePlaceholder": "输入名称",
+      "freeAvatars": "免费头像",
+      "lockedPackHint": "在商店购买{{pack}}即可解锁这些头像"
+    },
+    "inventory": {
+      "avatarPackOwned": "其头像已解锁，可在编辑资料中选择。"
     },
     "selector": {
       "title": "当前资料",
