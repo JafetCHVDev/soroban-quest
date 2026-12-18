@@ -18,6 +18,7 @@ import SecurityNotes from "../components/SecurityNotes";
 import { useToast } from "../systems/ToastContext";
 import { MissionErrorBoundary } from "../components/ErrorBoundary";
 import CodeReplayPlayer from "../components/CodeReplayPlayer";
+import { useCodeRecorder } from "../hooks/useCodeRecorder";
 import { useTranslation } from "../i18n/useTranslation";
 import useDocumentTitle from '../systems/useDocumentTitle';
 import { measureRender } from "../systems/performanceMonitor";
@@ -54,7 +55,7 @@ export default function MissionDetail() {
 
   const toastContext = useToast();
   const showToast = toastContext?.showToast;
-  const { progress, updateProgress } = useGameState();
+  const { progress, activeProfileId, updateProgress } = useGameState();
 
   // --------------------------- States ---------------------------
   const [loading, setLoading] = useState(true);
@@ -75,6 +76,31 @@ export default function MissionDetail() {
   const { showVictory, victoryData, victoryModalRef, openVictory, closeVictory } =
     useVictoryModal();
   const {
+    hasReplay: recorderHasReplay,
+    recordEdit,
+    recordRunTests,
+    recordHint,
+    recordReset,
+    completeRecording,
+  } = useCodeRecorder({
+    missionId,
+    initialCode: mission?.template || "",
+    isReady: !loading && Boolean(mission),
+    profileId: activeProfileId,
+  });
+
+  const handleRunnerRunTests = useCallback(() => {
+    recordRunTests(code);
+  }, [recordRunTests, code]);
+
+  const handleRunnerMissionPassed = useCallback(
+    (passingCode: string) => {
+      completeRecording(passingCode);
+    },
+    [completeRecording],
+  );
+
+  const {
     testResults,
     isRunning,
     isCompiling,
@@ -92,13 +118,21 @@ export default function MissionDetail() {
     setActiveTab,
     setMarkers,
     onVictory: openVictory,
+    onRunTests: handleRunnerRunTests,
+    onMissionPassed: handleRunnerMissionPassed,
   });
 
   const { openInOkashi, toast } = useOkashi();
-  const { hasReplay, showReplay, replayData, handleWatchReplay, handleCloseReplay } =
-    useMissionReplay(missionId);
+  const {
+    hasReplay: replayHookHasReplay,
+    showReplay,
+    replayData,
+    handleWatchReplay,
+    handleCloseReplay,
+  } = useMissionReplay(missionId, activeProfileId, recorderHasReplay ? 1 : 0);
+  const hasReplay = recorderHasReplay || replayHookHasReplay;
 
-  const isCompleted = missionId && progress.completedMissions.includes(missionId);
+  const isCompleted = Boolean(missionId && progress.completedMissions.includes(missionId));
   const nextHintIndex = hintIndex + 1;
   const noMoreHints = !mission?.hints || nextHintIndex >= mission.hints.length;
   const nextHintAlreadyUnlocked = Boolean(
@@ -158,6 +192,7 @@ export default function MissionDetail() {
     if (mission?.hints && hintIndex < mission.hints.length - 1) {
       const nextIndex = hintIndex + 1;
       setHintIndex(nextIndex);
+      recordHint(nextIndex);
       if (showToast) {
         showToast(
           t("missionDetail.toasts.hintUnlocked", { index: nextIndex + 1 }),
@@ -178,6 +213,7 @@ export default function MissionDetail() {
 
     if (nextHintAlreadyUnlocked) {
       setHintIndex(nextHintIndex);
+      recordHint(nextHintIndex);
       if (showToast) {
         showToast(
           t("missionDetail.toasts.hintUnlocked", { index: nextHintIndex + 1 }),
@@ -200,6 +236,7 @@ export default function MissionDetail() {
 
     updateProgress(updated);
     setHintIndex(nextHintIndex);
+    recordHint(nextHintIndex);
     if (showToast) {
       showToast(
         t("missionDetail.toasts.hintGoldUnlocked", {
@@ -235,6 +272,7 @@ export default function MissionDetail() {
       );
     }
     setHintIndex(nextHintIndex);
+    recordHint(nextHintIndex);
 
     if (showToast) {
       showToast(
@@ -250,6 +288,7 @@ export default function MissionDetail() {
     if (mission?.template) {
       setCode(mission.template);
       clearTestResults();
+      recordReset(mission.template);
       setHintIndex(-1);
       if (showToast) showToast(t("missionDetail.toasts.codeReset"), "warning");
     }
@@ -258,6 +297,7 @@ export default function MissionDetail() {
   const handleShowSolution = (): void => {
     if (mission?.solution) {
       setCode(mission.solution);
+      recordEdit(mission.solution);
       if (showToast) showToast(t("missionDetail.toasts.solutionLoaded"), "info");
     }
   };
@@ -287,7 +327,8 @@ export default function MissionDetail() {
     return (
       <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
         <CodeReplayPlayer
-          missionId={missionId}
+          key={`${missionId || ""}-${replayData.recordedAt ?? 0}`}
+          missionId={missionId || ""}
           recording={replayData}
           onClose={handleCloseReplay}
         />
@@ -348,7 +389,11 @@ export default function MissionDetail() {
               height="100%"
               defaultLanguage="rust"
               value={code}
-              onChange={(v: string | undefined) => setCode(v || "")}
+              onChange={(v: string | undefined) => {
+                const nextCode = v || "";
+                setCode(nextCode);
+                recordEdit(nextCode);
+              }}
               theme={editorTheme}
               onMount={handleEditorMount}
               options={{
