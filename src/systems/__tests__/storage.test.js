@@ -232,6 +232,57 @@ describe("storage", () => {
       expect(loadProfile().name).toBe("Second Player");
     });
 
+    it("mirrors the new profile before publishing its id", () => {
+      loadProfiles();
+      const [second] = addProfile({ name: "Second Player" }).slice(-1);
+      const writes = [];
+      const realSetItem = localStorage.setItem;
+      localStorage.setItem = (key, value) => {
+        writes.push(key);
+        realSetItem(key, value);
+      };
+
+      setActiveProfileId(second.id);
+
+      expect(writes.at(-1)).toBe("soroban_quest_active_profile");
+      expect(writes).toContain("soroban_quest_progress");
+      expect(writes.indexOf("soroban_quest_progress")).toBeLessThan(
+        writes.indexOf("soroban_quest_active_profile"),
+      );
+    });
+
+    it("never syncs the previous profile into the new one when mirroring fails", () => {
+      loadProfiles();
+      save({ ...getDefaultState(), gold: 1500, inventory: { owned: ["avatar-pack-1"], equipped: [] } });
+      const [second] = addProfile({ name: "Second Player" }).slice(-1);
+      const realSetItem = localStorage.setItem;
+      localStorage.setItem = (key, value) => {
+        if (key === "soroban_quest_progress") throw new Error("QuotaExceededError");
+        realSetItem(key, value);
+      };
+
+      setActiveProfileId(second.id);
+      localStorage.setItem = realSetItem;
+
+      expect(storage["soroban_quest_active_profile"]).toBe(second.id);
+      expect(storage["soroban_quest_progress"]).toBeUndefined();
+      const secondState = load();
+      expect(secondState.gold).toBe(0);
+      expect(secondState.inventory.owned).toEqual([]);
+      const byId = Object.fromEntries(loadProfiles().map((slot) => [slot.id, slot]));
+      expect(byId[second.id].progress.inventory.owned).toEqual([]);
+    });
+
+    it("keeps the legacy copy when the profile list is unreadable", () => {
+      storage["soroban_quest_profiles"] = "{not json";
+      storage["soroban_quest_progress"] = JSON.stringify({ ...getDefaultState(), gold: 900 });
+
+      setActiveProfileId("player-1");
+
+      expect(JSON.parse(storage["soroban_quest_progress"]).gold).toBe(900);
+      expect(storage["soroban_quest_active_profile"]).toBe("player-1");
+    });
+
     it("limits local profiles to five slots", () => {
       for (let i = 0; i < MAX_PROFILES + 2; i++) {
         addProfile({ name: `Player ${i}` });
