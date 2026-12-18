@@ -84,6 +84,33 @@ describe('sorobanAnalyzer', () => {
     expect(res.returnValue).toBe('42');
     expect(res.stdout).toContain('42');
   });
+
+  it('anchors a failed function-scoped check to that function', () => {
+    const code = `#![no_std]
+use soroban_sdk::{contract, contractimpl, Env};
+
+#[contract]
+pub struct C;
+
+#[contractimpl]
+impl C {
+    pub fn set_fee(env: Env) {
+        // admin.require_auth()
+    }
+
+    pub fn pause(env: Env) {
+    }
+}`;
+    const mission = {
+      checks: [
+        { type: 'contains_pattern', function: 'pause', pattern: 'require_auth()' },
+      ],
+    };
+    const res = analyze(code, mission);
+    const diag = res.diagnostics.find((d) => d.code === 'check::contains_pattern');
+    expect(diag).toBeTruthy();
+    expect(diag.line).toBe(13);
+  });
 });
 
 describe('WasmCompiler', () => {

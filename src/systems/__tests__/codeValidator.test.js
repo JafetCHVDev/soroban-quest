@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validateCode } from "../codeValidator";
+import { stripComments, validateCode } from "../codeValidator";
 
 describe("codeValidator", () => {
   describe("has_function", () => {
@@ -114,6 +114,106 @@ describe("codeValidator", () => {
       const checks = [{ type: "contains_pattern", pattern: "println!" }];
       const result = validateCode(code, checks);
       expect(result.passed).toBe(false);
+    });
+  });
+
+  describe("contains_pattern ignores comments", () => {
+    const checks = [{ type: "contains_pattern", pattern: "require_auth()" }];
+
+    it("is not satisfied by a line comment", () => {
+      const code = `
+                pub fn set_fee(env: Env, new_fee: i128) {
+                    // Missing: admin.require_auth()
+                    env.storage().instance().set(&FEE, &new_fee);
+                }
+            `;
+      expect(validateCode(code, checks).passed).toBe(false);
+    });
+
+    it("is not satisfied by a block comment", () => {
+      const code = `
+                pub fn set_fee(env: Env, new_fee: i128) {
+                    /* admin.require_auth(); */
+                    env.storage().instance().set(&FEE, &new_fee);
+                }
+            `;
+      expect(validateCode(code, checks).passed).toBe(false);
+    });
+
+    it("still matches real code next to a comment", () => {
+      const code = `
+                pub fn set_fee(env: Env, new_fee: i128) {
+                    admin.require_auth(); // only the admin
+                }
+            `;
+      expect(validateCode(code, checks).passed).toBe(true);
+    });
+
+    it("keeps // inside string literals", () => {
+      const code = 'let url = "https://example.com"; // note';
+      const result = validateCode(code, [
+        { type: "contains_pattern", pattern: "https://example.com" },
+      ]);
+      expect(result.passed).toBe(true);
+    });
+  });
+
+  describe("contains_pattern with function", () => {
+    const code = `
+            pub fn set_fee(env: Env, new_fee: i128) {
+                let admin: Address = env.storage().instance().get(&ADMIN).unwrap();
+                if new_fee > 0 {
+                    admin.require_auth();
+                }
+                env.storage().instance().set(&FEE, &new_fee);
+            }
+
+            pub fn pause(env: Env, paused: bool) {
+                env.storage().instance().set(&PAUSED, &paused);
+            }
+        `;
+
+    it("passes when the pattern is inside that function", () => {
+      const checks = [
+        { type: "contains_pattern", function: "set_fee", pattern: "require_auth()" },
+      ];
+      expect(validateCode(code, checks).passed).toBe(true);
+    });
+
+    it("fails when the pattern is only in another function", () => {
+      const checks = [
+        { type: "contains_pattern", function: "pause", pattern: "require_auth()" },
+      ];
+      const result = validateCode(code, checks);
+      expect(result.passed).toBe(false);
+      expect(result.results[0].message).toContain("pause");
+    });
+
+    it("fails when the function does not exist", () => {
+      const checks = [
+        { type: "contains_pattern", function: "unpause", pattern: "require_auth()" },
+      ];
+      const result = validateCode(code, checks);
+      expect(result.passed).toBe(false);
+      expect(result.results[0].message).toContain("unpause");
+    });
+  });
+
+  describe("stripComments", () => {
+    it("removes line and nested block comments but keeps line numbers", () => {
+      const code = "a // x\n/* b /* c */ d */e\nf";
+      const stripped = stripComments(code);
+      expect(stripped.split("\n")).toHaveLength(3);
+      expect(stripped.replace(/\s+/g, "")).toBe("aef");
+    });
+
+    it("keeps string and char literals", () => {
+      const code = `let s = "/* not a comment */"; let c = '"'; let q = '\\''; // gone`;
+      const stripped = stripComments(code);
+      expect(stripped).toContain('"/* not a comment */"');
+      expect(stripped).toContain(`'"'`);
+      expect(stripped).toContain(`'\\''`);
+      expect(stripped).not.toContain("gone");
     });
   });
 

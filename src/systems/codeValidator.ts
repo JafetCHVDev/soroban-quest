@@ -79,11 +79,39 @@ function runCheck(code: string, check: Check): ValidationResult {
 }
 
 function checkContainsPattern(code: string, check: Check): ValidationResult {
-  const found = code.includes(check.pattern ?? "");
+  // Comments never satisfy a check: "// Missing: admin.require_auth()" in a
+  // starter template must not count as calling require_auth().
+  const source = stripComments(code);
+  const label = check.description || check.pattern;
+
+  // With `function`, the pattern must appear inside that function's body.
+  if (check.function) {
+    const body = getFunctionBody(source, check.function);
+    if (body === null) {
+      return {
+        passed: false,
+        message: `✗ ${check.message || `Function '${check.function}' not found`}`,
+        check,
+      };
+    }
+    const foundInFunction = body.includes(check.pattern ?? "");
+    return {
+      passed: foundInFunction,
+      message: foundInFunction
+        ? `✓ Found in '${check.function}': ${label}`
+        : `✗ ${
+            check.message ||
+            `Missing pattern in '${check.function}': ${check.pattern}`
+          }`,
+      check,
+    };
+  }
+
+  const found = source.includes(check.pattern ?? "");
   return {
     passed: found,
     message: found
-      ? `✓ Found: ${check.description || check.pattern}`
+      ? `✓ Found: ${label}`
       : `✗ ${
           check.message || `Missing pattern: ${check.pattern}`
         }`,
@@ -271,6 +299,110 @@ function checkHasImport(code: string, check: Check): ValidationResult {
       : `✗ ${check.message || `Missing import: use ${check.module}`}`,
     check,
   };
+}
+
+/**
+ * Replaces Rust line (`//`) and block (`/* *\/`, nestable) comments with
+ * spaces, keeping newlines so line numbers stay the same. String and char
+ * literals are left untouched, so `"https://..."` is not treated as a comment.
+ */
+export function stripComments(code: string): string {
+  let out = "";
+  let i = 0;
+  const n = code.length;
+
+  while (i < n) {
+    const ch = code[i];
+    const next = code[i + 1];
+
+    // Line comment
+    if (ch === "/" && next === "/") {
+      while (i < n && code[i] !== "\n") {
+        out += " ";
+        i++;
+      }
+      continue;
+    }
+
+    // Block comment (Rust allows nesting)
+    if (ch === "/" && next === "*") {
+      let depth = 0;
+      while (i < n) {
+        if (code[i] === "/" && code[i + 1] === "*") {
+          depth++;
+          out += "  ";
+          i += 2;
+        } else if (code[i] === "*" && code[i + 1] === "/") {
+          depth--;
+          out += "  ";
+          i += 2;
+          if (depth === 0) break;
+        } else {
+          out += code[i] === "\n" ? "\n" : " ";
+          i++;
+        }
+      }
+      continue;
+    }
+
+    // String literal
+    if (ch === '"') {
+      out += ch;
+      i++;
+      while (i < n && code[i] !== '"') {
+        if (code[i] === "\\" && i + 1 < n) {
+          out += code[i] + code[i + 1];
+          i += 2;
+          continue;
+        }
+        out += code[i];
+        i++;
+      }
+      if (i < n) {
+        out += code[i];
+        i++;
+      }
+      continue;
+    }
+
+    // Char literal such as '"' or '\'' (lifetimes like 'a are left alone)
+    if (ch === "'") {
+      const charLiteral = /^'(?:\\.|[^\\'\n])'/.exec(code.slice(i, i + 4));
+      if (charLiteral) {
+        out += charLiteral[0];
+        i += charLiteral[0].length;
+        continue;
+      }
+    }
+
+    out += ch;
+    i++;
+  }
+
+  return out;
+}
+
+/**
+ * Returns the body (between the outer braces) of `fn name(...)`, or null if
+ * the function or its body cannot be found. Expects comment-free code.
+ */
+function getFunctionBody(code: string, name: string): string | null {
+  const fnPattern = new RegExp(`\\bfn\\s+${escapeRegex(name)}\\s*(<[^>]*>)?\\s*\\(`);
+  const match = fnPattern.exec(code);
+  if (!match) return null;
+
+  const open = code.indexOf("{", match.index + match[0].length);
+  if (open === -1) return null;
+
+  let depth = 0;
+  for (let i = open; i < code.length; i++) {
+    if (code[i] === "{") depth++;
+    else if (code[i] === "}") {
+      depth--;
+      if (depth === 0) return code.slice(open + 1, i);
+    }
+  }
+  return null;
 }
 
 function escapeRegex(str: string): string {
