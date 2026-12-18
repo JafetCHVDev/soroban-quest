@@ -189,6 +189,29 @@ describe("codeValidator", () => {
       expect(result.results[0].message).toContain("pause");
     });
 
+    it("skips a declaration without a body and checks the real function", () => {
+      const withTrait = `
+            pub trait Admin {
+                fn pause(env: Env, paused: bool);
+            }
+            pub fn set_fee(env: Env, new_fee: i128) {
+                admin.require_auth();
+            }
+            pub fn pause(env: Env, paused: bool) {
+                env.storage().instance().set(&PAUSED, &paused);
+            }
+        `;
+      const checks = [
+        { type: "contains_pattern", function: "pause", pattern: "require_auth()" },
+      ];
+      expect(validateCode(withTrait, checks).passed).toBe(false);
+      const fixed = withTrait.replace(
+        "env.storage().instance().set(&PAUSED",
+        "admin.require_auth();\n                env.storage().instance().set(&PAUSED",
+      );
+      expect(validateCode(fixed, checks).passed).toBe(true);
+    });
+
     it("fails when the function does not exist", () => {
       const checks = [
         { type: "contains_pattern", function: "unpause", pattern: "require_auth()" },

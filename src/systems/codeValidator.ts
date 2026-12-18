@@ -387,20 +387,27 @@ export function stripComments(code: string): string {
  * the function or its body cannot be found. Expects comment-free code.
  */
 function getFunctionBody(code: string, name: string): string | null {
-  const fnPattern = new RegExp(`\\bfn\\s+${escapeRegex(name)}\\s*(<[^>]*>)?\\s*\\(`);
-  const match = fnPattern.exec(code);
-  if (!match) return null;
+  const fnPattern = new RegExp(`\\bfn\\s+${escapeRegex(name)}\\s*(<[^>]*>)?\\s*\\(`, "g");
+  let match: RegExpExecArray | null;
 
-  const open = code.indexOf("{", match.index + match[0].length);
-  if (open === -1) return null;
+  while ((match = fnPattern.exec(code)) !== null) {
+    // Skip declarations without a body, e.g. `fn set_fee(env: Env);` in a trait.
+    const rest = code.slice(match.index + match[0].length);
+    const braceAt = rest.indexOf("{");
+    const semicolonAt = rest.indexOf(";");
+    if (braceAt === -1) return null;
+    if (semicolonAt !== -1 && semicolonAt < braceAt) continue;
 
-  let depth = 0;
-  for (let i = open; i < code.length; i++) {
-    if (code[i] === "{") depth++;
-    else if (code[i] === "}") {
-      depth--;
-      if (depth === 0) return code.slice(open + 1, i);
+    const open = match.index + match[0].length + braceAt;
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+      if (code[i] === "{") depth++;
+      else if (code[i] === "}") {
+        depth--;
+        if (depth === 0) return code.slice(open + 1, i);
+      }
     }
+    return null;
   }
   return null;
 }
