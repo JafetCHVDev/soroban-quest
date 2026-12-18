@@ -15,7 +15,7 @@ describe('languageBridge', () => {
 
   it('includes zh-CN in SUPPORTED_LANGS and DEFAULT_LANG is en', () => {
     expect(SUPPORTED_LANGS).toContain('zh-CN');
-    expect(SUPPORTED_LANGS).toEqual(['en', 'es', 'fr', 'zh-CN', 'ja']);
+    expect(SUPPORTED_LANGS).toEqual(['en', 'es', 'fr', 'zh-CN', 'ja', 'ko']);
     expect(DEFAULT_LANG).toBe('en');
   });
 

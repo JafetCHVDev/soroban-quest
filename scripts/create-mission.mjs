@@ -31,6 +31,7 @@ try {
     es: { title: spanishTitle, story: '# Historia de la misión\n\nEscribe aquí la historia en español.', learningGoal: 'Describe el resultado de aprendizaje.', hints: ['Añade la primera pista.'] },
     fr: { title, story: '# Mission story\n\nWrite the French story here.', learningGoal: 'Describe the learning outcome.', hints: ['Add the first hint.'] },
     ja: { title, story: '# Mission story\n\nWrite the Japanese story here.', learningGoal: 'Describe the learning outcome.', hints: ['Add the first hint.'] },
+    ko: { title, story: '# Mission story\n\nWrite the Korean story here.', learningGoal: 'Describe the learning outcome.', hints: ['Add the first hint.'] },
     'zh-CN': { title, story: '# Mission story\n\nWrite the Simplified Chinese story here.', learningGoal: 'Describe the learning outcome.', hints: ['Add the first hint.'] },
   };
   const mission = {
@@ -51,7 +52,7 @@ try {
   const markdownPath = path.join(directory, `${id}.md`);
   await fs.writeFile(outputPath, `${JSON.stringify(mission, null, 2)}\n`);
   await fs.writeFile(markdownPath, `---\nid: ${id}\nchapter: ${chapter}\norder: ${order}\ndifficulty: ${difficulty}\nxp: ${xpReward}\nskills:\n  - add-concept\ntitle: ${title}\nlearningGoal: Describe the learning outcome.\nhints:\n  - Add the first hint.\n---\n\n# Mission story\n\nWrite the English story here.\n`);
-  for (const locale of ['en', 'es', 'fr', 'ja', 'zh-CN']) {
+  for (const locale of ['en', 'es', 'fr', 'ja', 'ko', 'zh-CN']) {
     const localeDirectory = path.join(directory, 'i18n', locale);
     await fs.mkdir(localeDirectory, { recursive: true });
     await fs.writeFile(

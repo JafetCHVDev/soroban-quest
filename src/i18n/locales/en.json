@@ -2,7 +2,8 @@
   "languages": {
     "en": "English",
     "es": "Español",
-    "fr": "Français"
+    "fr": "Français",
+    "ko": "한국어"
   },
   "common": {
     "selectLanguage": "Select language",

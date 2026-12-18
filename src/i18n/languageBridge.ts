@@ -7,7 +7,7 @@
    needing access to React context.
    ========================================== */
 
-export const SUPPORTED_LANGS = ['en', 'es', 'fr', 'zh-CN', 'ja'] as const;
+export const SUPPORTED_LANGS = ['en', 'es', 'fr', 'zh-CN', 'ja', 'ko'] as const;
 export const DEFAULT_LANG = 'en';
 
 export type SupportedLang = (typeof SUPPORTED_LANGS)[number];

@@ -115,6 +115,7 @@ export default function Campaigns() {
         es: "es-ES",
         fr: "fr-FR",
         ja: "ja-JP",
+        ko: "ko-KR",
         "zh-CN": "zh-CN",
         zh: "zh-CN",
       };
