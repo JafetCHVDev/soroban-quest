@@ -158,14 +158,17 @@ export function maskCommentsAndLiterals(code: string): string {
       continue;
     }
     // A ' opens a char literal (`'x'`, `'\n'`, `b'x'`) unless it starts a lifetime (`'a`, `'_`).
-    if (
-      ch === "'" &&
-      standalone &&
-      (next === "\\" || code[i + 2] === "'" || !/[\p{L}_]/u.test(next ?? " "))
-    ) {
-      inChar = true;
-      out += mask(ch);
-      continue;
+    if (ch === "'" && standalone) {
+      const nextChar = String.fromCodePoint(code.codePointAt(i + 1) ?? 32);
+      if (
+        next === "\\" ||
+        code[i + 1 + nextChar.length] === "'" ||
+        !/[\p{XID_Start}_]/u.test(nextChar)
+      ) {
+        inChar = true;
+        out += mask(ch);
+        continue;
+      }
     }
 
     out += ch;

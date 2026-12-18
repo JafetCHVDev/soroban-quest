@@ -93,6 +93,9 @@ describe("testRunner system", () => {
       ["raw byte strings", 'fn f() { let s = br"\\"; let t = br##"( "#"##; }'],
       ["raw C strings", 'fn f() { let a = cr"\\"; let b = cr#"("#; g(); }'],
       ["a non-ASCII lifetime", "fn f<'é>(x: &'é str) { let c = 'é'; g(x) }"],
+      ["an XID_Start lifetime", "pub fn f<'℘>(x: &'℘ str) -> &'℘ str { x }"],
+      ["a lifetime outside the BMP", "pub fn f<'𝒜>(x: &'𝒜 str) -> &'𝒜 str { x }"],
+      ["non-BMP and symbol char literals", "fn f() { let a = '𝒜'; let b = '℘'; let c = '{'; g('(', '😀'); }"],
     ])("ignores unpaired brackets inside %s", async (_name, code) => {
       const result = await runTests(code, { checks: [] });
       expect(result.results[0]).toEqual({
@@ -108,6 +111,7 @@ describe("testRunner system", () => {
       ['pub fn hello() { let s = "{"; }}', "✗ Unexpected closing brace }"],
       ["pub fn hello() { /* ) */ foo(; }", "✗ Unbalanced parentheses"],
       ["pub fn hello() { let c = '('; ) }", "✗ Unexpected closing parenthesis )"],
+      ["pub fn f<'℘>(x: &'℘ str) -> &'℘ str { x", "✗ Unbalanced braces: missing }"],
     ])("still fails really unbalanced code %s", async (code, message) => {
       const result = await runTests(code, { checks: [] });
       expect(result.results[0]).toEqual({
