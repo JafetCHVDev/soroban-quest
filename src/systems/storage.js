@@ -13,6 +13,7 @@ const PROGRESS_KEY = "soroban_quest_progress";
 const PROFILE_KEY = "soroban_quest_profile";
 const PROFILES_KEY = "soroban_quest_profiles";
 const ACTIVE_PROFILE_KEY = "soroban_quest_active_profile";
+const LOCAL_CHANGES_KEY = "soroban_quest_local_changes";
 export const MAX_PROFILES = 5;
 
 /**
@@ -265,6 +266,67 @@ export function saveProfiles(profiles) {
   return sanitized;
 }
 
+/* =========================
+   LOCAL CHANGE TIMES
+========================= */
+/**
+ * When each profile last changed on this device, keyed by profile id:
+ *   changedAt - time of the last real local change
+ *   synced    - per account id, the change time both sides had after the last
+ *               sync; anything newer than that is an unsynced change
+ *   reset     - the progress was reset and not compared with a copy since
+ */
+export function readLocalChanges() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LOCAL_CHANGES_KEY) || "{}");
+    return isPlainObject(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function recordLocalChange(profileId, { reset = false } = {}) {
+  const changes = readLocalChanges();
+  const previous = changes[profileId];
+  // Always later than the previous change, even within the same millisecond.
+  const changedAt = Math.max(Date.now(), (previous?.changedAt || 0) + 1);
+  changes[profileId] = reset
+    ? { changedAt, synced: {}, reset: true }
+    : { synced: {}, ...previous, changedAt };
+  localStorage.setItem(LOCAL_CHANGES_KEY, JSON.stringify(changes));
+}
+
+// Save a player-made change, noting its time only if the content differs.
+function saveChangedProfiles(before, after) {
+  const saved = saveProfiles(after);
+  const previous = new Map(before.map((slot) => [slot.id, JSON.stringify(slot)]));
+  for (const slot of saved) {
+    if (previous.get(slot.id) !== JSON.stringify(slot)) recordLocalChange(slot.id);
+  }
+}
+
+/** Write the result of a sync. `changeTimes` maps profile ids to change times. */
+export function saveSyncedProfiles(profiles, changeTimes) {
+  const saved = saveProfiles(profiles);
+  const changes = readLocalChanges();
+  for (const { id } of saved) {
+    if (changeTimes[id] === undefined) continue;
+    changes[id] = { synced: changes[id]?.synced || {}, changedAt: changeTimes[id] };
+  }
+  localStorage.setItem(LOCAL_CHANGES_KEY, JSON.stringify(changes));
+}
+
+/** Remember that the copy of `accountId` now holds these change times. */
+export function markProfilesSynced(accountId, changeTimes) {
+  const changes = readLocalChanges();
+  for (const [id, time] of Object.entries(changeTimes)) {
+    // A reset made while the copy was being written must stay unsynced.
+    if (!changes[id] || changes[id].reset) continue;
+    changes[id].synced = { ...changes[id].synced, [accountId]: time };
+  }
+  localStorage.setItem(LOCAL_CHANGES_KEY, JSON.stringify(changes));
+}
+
 export function getActiveProfileId() {
   try {
     const profiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || "[]");
@@ -302,6 +364,7 @@ export function addProfile(profile = {}) {
   });
   const updated = [...profiles, nextSlot];
   persistProfiles(updated);
+  recordLocalChange(nextSlot.id);
   return updated;
 }
 
@@ -568,7 +631,7 @@ export function saveProgress(state) {
         }
         : slot
     );
-    saveProfiles(updated);
+    saveChangedProfiles(profiles, updated);
   } catch (e) {
     console.error('Failed to save progress:', e);
   }
@@ -584,6 +647,7 @@ export function resetProgress() {
   );
   saveProfiles(profiles);
   localStorage.removeItem(PROGRESS_KEY);
+  recordLocalChange(activeProfileId, { reset: true });
   return defaultState;
 }
 
@@ -607,7 +671,7 @@ export function saveProfile(profile) {
       ? { ...slot, profile: { ...defaultProfile, ...profile } }
       : slot
   );
-  saveProfiles(updated);
+  saveChangedProfiles(profiles, updated);
 }
 
 export function resetProfile() {
@@ -681,6 +745,31 @@ function mergeAttempts(local, imported) {
   return result;
 }
 
+// Items owned on either side are kept. What is equipped follows the local side,
+// plus the equipped items that only the other side owns.
+function mergeInventory(local, imported) {
+  const a = migrateInventory(local).inventory;
+  const b = migrateInventory(imported).inventory;
+  return {
+    ...b,
+    ...a,
+    owned: unionArray(a.owned, b.owned),
+    equipped: unionArray(a.equipped, b.equipped.filter((id) => !a.owned.includes(id))),
+    hintTokens: maxNumber(a.hintTokens, b.hintTokens),
+  };
+}
+
+// Hints paid for on either side stay unlocked.
+function mergeUnlockedHints(local, imported) {
+  const a = isPlainObject(local) ? local : {};
+  const b = isPlainObject(imported) ? imported : {};
+  const result = { ...a };
+  for (const [missionId, hints] of Object.entries(b)) {
+    result[missionId] = unionArray(a[missionId], hints);
+  }
+  return result;
+}
+
 function latestDate(a, b) {
   const ta = a ? Date.parse(a) : NaN;
   const tb = b ? Date.parse(b) : NaN;
@@ -719,6 +808,8 @@ export function mergeProgress(local, imported) {
   }
 
   merged.missionAttempts = mergeAttempts(a.missionAttempts, b.missionAttempts);
+  merged.inventory = mergeInventory(a, b);
+  merged.goldUnlockedHints = mergeUnlockedHints(a.goldUnlockedHints, b.goldUnlockedHints);
   merged.lastLogin = latestDate(a.lastLogin, b.lastLogin);
   merged.currentMission = a.currentMission ?? b.currentMission ?? null;
 
@@ -730,6 +821,8 @@ export function mergeProgress(local, imported) {
     ...MERGE_UNION_FIELDS,
     ...MERGE_OR_FIELDS,
     "missionAttempts",
+    "inventory",
+    "goldUnlockedHints",
     "lastLogin",
     "currentMission",
   ]);
