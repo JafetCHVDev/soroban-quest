@@ -31,6 +31,7 @@
     "sections": {
       "navigation": "Navegación",
       "editor": "Editor de código",
+      "mission": "Página de misión (fuera del editor)",
       "general": "General"
     },
     "nav": {
@@ -44,8 +45,12 @@
       "runTests": "Ejecutar código / Pruebas",
       "resetTemplate": "Restablecer plantilla",
       "showSolution": "Mostrar solución",
-      "toggleHints": "Alternar pistas",
-      "toggleTheme": "Alternar tema del editor"
+      "showHint": "Mostrar la siguiente pista",
+      "toggleTheme": "Alternar tema claro/oscuro"
+    },
+    "mission": {
+      "next": "Misión siguiente",
+      "previous": "Misión anterior"
     },
     "general": {
       "openModal": "Abrir atajos de teclado",

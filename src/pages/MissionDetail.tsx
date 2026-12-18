@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 import Editor from "../components/LazyMonacoEditor";
-import { getMissionById, getNextMission } from "../systems/missionLoader";
+import { getMissionById, getNextMission, getPreviousMission } from "../systems/missionLoader";
 import {
   HINT_GOLD_COST,
   getHintTokenCount,
@@ -26,7 +26,7 @@ import { useEditorPreferences } from "../systems/useEditorPreferences";
 import { useLiveValidation } from "../systems/useLiveValidation";
 import { useMissionCompileRunner } from "../systems/useMissionCompileRunner";
 import { useVictoryModal } from "../systems/useVictoryModal";
-import { useMissionShortcuts } from "../systems/useMissionShortcuts";
+import { useShortcutActions } from "../systems/shortcutActions";
 import { useMissionReplay } from "../systems/useMissionReplay";
 import MissionShortcutLegend from "../components/MissionShortcutLegend";
 import MissionTabs from "../components/MissionTabs";
@@ -110,7 +110,7 @@ export default function MissionDetail() {
     [missionId, language],
   );
   const previousMissionItem = useMemo(
-    () => missionId ? getMissionById(String(Number(missionId) - 1), language) : null,
+    () => missionId ? getPreviousMission(missionId, language) : null,
     [missionId, language],
   );
 
@@ -147,12 +147,6 @@ export default function MissionDetail() {
   const handlePreviousMission = useCallback(() => {
     if (previousMissionItem) navigate(`/mission/${previousMissionItem.id}`);
   }, [previousMissionItem, navigate]);
-
-  useMissionShortcuts({
-    onRunTests: handleRunTests,
-    onNextMission: handleNextMission,
-    onPreviousMission: handlePreviousMission,
-  });
 
   const handleHint = (): void => {
     if (mission?.hints && hintIndex < mission.hints.length - 1) {
@@ -261,6 +255,17 @@ export default function MissionDetail() {
       if (showToast) showToast(t("missionDetail.toasts.solutionLoaded"), "info");
     }
   };
+
+  // Same conditions as the buttons: an action that cannot run is left out.
+  const workspaceReady = !loading && Boolean(mission) && !showReplay;
+  useShortcutActions({
+    "run-tests": workspaceReady ? handleRunTests : undefined,
+    "reset-template": workspaceReady && !isRunning ? handleReset : undefined,
+    "show-solution": workspaceReady ? handleShowSolution : undefined,
+    "show-hint": workspaceReady && !noMoreHints ? handleHint : undefined,
+    "next-mission": mission ? handleNextMission : undefined,
+    "previous-mission": previousMissionItem ? handlePreviousMission : undefined,
+  });
 
   if (loading) return <MissionDetailSkeleton />;
 

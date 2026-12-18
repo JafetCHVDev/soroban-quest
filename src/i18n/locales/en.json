@@ -31,6 +31,7 @@
     "sections": {
       "navigation": "Navigation",
       "editor": "Code Editor",
+      "mission": "Mission Page (outside the editor)",
       "general": "General"
     },
     "nav": {
@@ -44,8 +45,12 @@
       "runTests": "Run Code / Tests",
       "resetTemplate": "Reset Template",
       "showSolution": "Show Solution",
-      "toggleHints": "Toggle Hints",
-      "toggleTheme": "Toggle Editor Theme"
+      "showHint": "Show Next Hint",
+      "toggleTheme": "Toggle Light/Dark Theme"
+    },
+    "mission": {
+      "next": "Next Mission",
+      "previous": "Previous Mission"
     },
     "general": {
       "openModal": "Open Shortcuts Modal",

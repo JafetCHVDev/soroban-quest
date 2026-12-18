@@ -9,6 +9,7 @@ import {
 import { useTranslation } from '../i18n/useTranslation';
 import type { SupportedLang } from '../i18n/languageBridge';
 import { useGameState } from '../systems/GameStateContext';
+import { useShortcutActions } from '../systems/shortcutActions';
 import LanguageSelector from './LanguageSelector';
 import { resetOnboarding } from './Onboarding';
 
@@ -70,6 +71,7 @@ export default function Navbar({ onOpenShortcuts }: NavbarProps): ReactElement {
   const toggleTheme = (): void => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
+  useShortcutActions({ 'toggle-theme': toggleTheme });
 
   const handleToggleMute = (): void => {
     const nextMuted = toggleMute();
