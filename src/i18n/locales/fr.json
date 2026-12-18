@@ -247,6 +247,29 @@
       "current": "{{current}} / {{needed}} XP",
       "total": "Total : {{xp}} XP"
     },
+    "sync": {
+      "title": "Copie enregistrée",
+      "intro": "Connectez-vous pour conserver une copie de votre progression dans ce navigateur. Elle n'est pas partagée avec d'autres navigateurs ou appareils.",
+      "signedIn": "Connecté. Votre progression et sa copie dans ce navigateur sont à jour.",
+      "finished": "Votre progression et sa copie dans ce navigateur sont à jour.",
+      "offline": "Vous êtes hors ligne. La copie enregistrée n'a pas été vérifiée.",
+      "failed": "Impossible de mettre à jour la copie enregistrée. Votre progression n'a pas été supprimée.",
+      "signInFirst": "Connectez-vous d'abord pour enregistrer ou restaurer une copie.",
+      "signedOut": "Déconnecté. Votre progression et la copie enregistrée restent dans ce navigateur.",
+      "emailRequired": "Saisissez une adresse e-mail pour vous connecter.",
+      "email": "E-mail",
+      "displayName": "Nom d'affichage",
+      "signIn": "Se connecter",
+      "signUp": "S'inscrire",
+      "syncNow": "Enregistrer ou restaurer maintenant",
+      "signOut": "Se déconnecter",
+      "status": {
+        "idle": "Inactif",
+        "syncing": "Synchronisation",
+        "synced": "À jour",
+        "offline": "Hors ligne"
+      }
+    },
     "data": {
       "export": "Exporter",
       "import": "Importer",

@@ -73,19 +73,24 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
     ((value: boolean) => void) | null
   >(null);
 
-  useEffect(() => {
-    authService.initialize();
-    if (authService.isAuthenticated()) {
-      cloudSyncService.syncFromCloud();
-    }
-  }, []);
-
   const refreshActiveState = useCallback((): void => {
     setProgressState(loadProgress());
     setProfileState(loadProfile());
     setProfiles(loadProfiles());
     setActiveProfileState(getActiveProfileId());
   }, []);
+
+  useEffect(() => {
+    // Show restored progress as soon as a sync brings it back.
+    const unsubscribe = cloudSyncService.onRestore(refreshActiveState);
+    authService.initialize();
+    if (authService.isAuthenticated()) {
+      cloudSyncService.sync({ automatic: true }).catch((error: unknown) => {
+        console.error('Failed to sync with the saved copy:', error);
+      });
+    }
+    return unsubscribe;
+  }, [refreshActiveState]);
 
   const updateProgress = useCallback(
     (newProgress: Partial<GameState>): void => {
