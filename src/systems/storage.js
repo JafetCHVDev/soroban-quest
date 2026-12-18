@@ -277,6 +277,19 @@ export function getActiveProfileId() {
 
 export function setActiveProfileId(profileId) {
   localStorage.setItem(ACTIVE_PROFILE_KEY, profileId);
+
+  // The legacy keys mirror the active profile, and loadProgress() copies them
+  // into the active slot when they differ. Point them at the new profile now,
+  // or the previous profile's progress (gold, XP, inventory) would be written
+  // over the profile we just switched to.
+  try {
+    const profiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || "[]");
+    if (!Array.isArray(profiles)) return;
+    const index = profiles.findIndex((slot) => slot?.id === profileId);
+    if (index !== -1) mirrorActiveProfileLegacy(sanitizeProfileSlot(profiles[index], index));
+  } catch {
+    /* unreadable profiles: loadProfiles() falls back on its own */
+  }
 }
 
 export function getActiveProfileSlot() {
