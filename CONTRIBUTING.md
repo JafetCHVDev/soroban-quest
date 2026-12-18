@@ -146,7 +146,7 @@ Notes:
 - `has_attribute` expects the attribute token (for example `contract` or `contractimpl`), not the full `#[...]` wrapper.
 - `returns_type` uses the key `function` in this codebase (not `functionName`).
 - `has_import` uses the key `module` in this codebase (not `importPath`).
-- `contains_pattern` ignores comments, so `// TODO: call require_auth()` in a template does not satisfy it. With `function`, the pattern must appear inside the body of that function.
+- `contains_pattern` ignores comments, so `// TODO: call require_auth()` in a template does not satisfy it. It also ignores the contents of string and char literals, unless the pattern itself contains a quote. With `function`, the pattern must appear inside the body of every function with that name (declarations without a body are skipped).
 
 ## Development Commands
 

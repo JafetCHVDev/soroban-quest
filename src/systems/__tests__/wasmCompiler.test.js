@@ -95,7 +95,7 @@ pub struct C;
 #[contractimpl]
 impl C {
     pub fn set_fee(env: Env) {
-        // admin.require_auth()
+        // admin.require_auth() then fn pause
     }
 
     pub fn pause(env: Env) {

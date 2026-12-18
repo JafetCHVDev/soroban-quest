@@ -80,21 +80,27 @@ function runCheck(code: string, check: Check): ValidationResult {
 
 function checkContainsPattern(code: string, check: Check): ValidationResult {
   // Comments never satisfy a check: "// Missing: admin.require_auth()" in a
-  // starter template must not count as calling require_auth().
-  const source = stripComments(code);
+  // starter template must not count as calling require_auth(). Unless the
+  // pattern itself contains quotes, string and char literals don't count
+  // either, so a decoy like `let _ = "require_auth()";` fails too.
+  const pattern = check.pattern ?? "";
+  const searchable = maskSource(code, { literals: !/["']/.test(pattern) });
   const label = check.description || check.pattern;
 
-  // With `function`, the pattern must appear inside that function's body.
+  // With `function`, the pattern must appear inside the body of every
+  // function with that name.
   if (check.function) {
-    const body = getFunctionBody(source, check.function);
-    if (body === null) {
+    const bodies = getFunctionBodies(code, check.function);
+    if (bodies.length === 0) {
       return {
         passed: false,
         message: `✗ ${check.message || `Function '${check.function}' not found`}`,
         check,
       };
     }
-    const foundInFunction = body.includes(check.pattern ?? "");
+    const foundInFunction = bodies.every(([from, to]) =>
+      searchable.slice(from, to).includes(pattern),
+    );
     return {
       passed: foundInFunction,
       message: foundInFunction
@@ -107,7 +113,7 @@ function checkContainsPattern(code: string, check: Check): ValidationResult {
     };
   }
 
-  const found = source.includes(check.pattern ?? "");
+  const found = searchable.includes(pattern);
   return {
     passed: found,
     message: found
@@ -301,15 +307,23 @@ function checkHasImport(code: string, check: Check): ValidationResult {
   };
 }
 
+export interface MaskOptions {
+  /** Also blank the contents of string and char literals (quotes are kept). */
+  literals?: boolean;
+}
+
 /**
- * Replaces Rust line (`//`) and block (`/* *\/`, nestable) comments with
- * spaces, keeping newlines so line numbers stay the same. String and char
- * literals are left untouched, so `"https://..."` is not treated as a comment.
+ * Blanks out Rust comments (`//`, nestable block comments) and, with
+ * `literals`, the contents of string, raw string and char literals.
+ * Every blanked character becomes a space (newlines are kept), so the result
+ * has the same length and line/column positions as `code`.
  */
-export function stripComments(code: string): string {
+export function maskSource(code: string, { literals = false }: MaskOptions = {}): string {
   let out = "";
   let i = 0;
   const n = code.length;
+  const blank = (ch: string): string => (ch === "\n" ? "\n" : " ");
+  const literal = (ch: string): string => (literals ? blank(ch) : ch);
 
   while (i < n) {
     const ch = code[i];
@@ -338,24 +352,41 @@ export function stripComments(code: string): string {
           i += 2;
           if (depth === 0) break;
         } else {
-          out += code[i] === "\n" ? "\n" : " ";
+          out += blank(code[i]);
           i++;
         }
       }
       continue;
     }
 
-    // String literal
+    // Raw string: r"..." or r#"..."# (no escapes inside)
+    if (ch === "r" && !/[A-Za-z0-9_]/.test(code[i - 1] ?? "")) {
+      const raw = /^r(#*)"/.exec(code.slice(i, i + 260));
+      if (raw) {
+        const close = `"${raw[1]}`;
+        const end = code.indexOf(close, i + raw[0].length);
+        const stop = end === -1 ? n : end + close.length;
+        out += raw[0];
+        for (let k = i + raw[0].length; k < stop - (end === -1 ? 0 : close.length); k++) {
+          out += literal(code[k]);
+        }
+        if (end !== -1) out += close;
+        i = stop;
+        continue;
+      }
+    }
+
+    // String literal (also b"...")
     if (ch === '"') {
       out += ch;
       i++;
       while (i < n && code[i] !== '"') {
         if (code[i] === "\\" && i + 1 < n) {
-          out += code[i] + code[i + 1];
+          out += literal(code[i]) + literal(code[i + 1]);
           i += 2;
           continue;
         }
-        out += code[i];
+        out += literal(code[i]);
         i++;
       }
       if (i < n) {
@@ -365,12 +396,13 @@ export function stripComments(code: string): string {
       continue;
     }
 
-    // Char literal such as '"' or '\'' (lifetimes like 'a are left alone)
+    // Char literal such as '"', '\'' or '\u{1F600}' (lifetimes like 'a are left alone)
     if (ch === "'") {
-      const charLiteral = /^'(?:\\.|[^\\'\n])'/.exec(code.slice(i, i + 4));
+      const charLiteral = /^'(?:\\u\{[0-9a-fA-F]{1,6}\}|\\.|[^\\'\n])'/u.exec(code.slice(i, i + 12));
       if (charLiteral) {
-        out += charLiteral[0];
-        i += charLiteral[0].length;
+        const text = charLiteral[0];
+        out += literals ? `'${" ".repeat(text.length - 2)}'` : text;
+        i += text.length;
         continue;
       }
     }
@@ -382,34 +414,57 @@ export function stripComments(code: string): string {
   return out;
 }
 
+/** Blanks out Rust comments, keeping positions. See `maskSource`. */
+export function stripComments(code: string): string {
+  return maskSource(code);
+}
+
+/** Index just past the bracket that closes the one at `open`, or -1. */
+function skipBalanced(code: string, open: number, openCh: string, closeCh: string): number {
+  let depth = 0;
+  for (let i = open; i < code.length; i++) {
+    if (code[i] === openCh) depth++;
+    else if (code[i] === closeCh && !(closeCh === ">" && code[i - 1] === "-")) {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return -1;
+}
+
 /**
- * Returns the body (between the outer braces) of `fn name(...)`, or null if
- * the function or its body cannot be found. Expects comment-free code.
+ * Body ranges `[start, end)` (inside the outer braces) of every `fn name`
+ * with a body. Declarations without a body (`fn name(...);` in a trait) are
+ * skipped. Comments and literals are ignored, so braces in strings and
+ * nested generics such as `<T: Into<Vec<u8>>>` don't confuse it.
  */
-function getFunctionBody(code: string, name: string): string | null {
-  const fnPattern = new RegExp(`\\bfn\\s+${escapeRegex(name)}\\s*(<[^>]*>)?\\s*\\(`, "g");
+function getFunctionBodies(code: string, name: string): Array<[number, number]> {
+  const masked = maskSource(code, { literals: true });
+  const fnPattern = new RegExp(`\\bfn\\s+${escapeRegex(name)}\\b`, "g");
+  const bodies: Array<[number, number]> = [];
   let match: RegExpExecArray | null;
 
-  while ((match = fnPattern.exec(code)) !== null) {
-    // Skip declarations without a body, e.g. `fn set_fee(env: Env);` in a trait.
-    const rest = code.slice(match.index + match[0].length);
-    const braceAt = rest.indexOf("{");
-    const semicolonAt = rest.indexOf(";");
-    if (braceAt === -1) return null;
-    if (semicolonAt !== -1 && semicolonAt < braceAt) continue;
-
-    const open = match.index + match[0].length + braceAt;
-    let depth = 0;
-    for (let i = open; i < code.length; i++) {
-      if (code[i] === "{") depth++;
-      else if (code[i] === "}") {
-        depth--;
-        if (depth === 0) return code.slice(open + 1, i);
-      }
+  while ((match = fnPattern.exec(masked)) !== null) {
+    let i = match.index + match[0].length;
+    while (/\s/.test(masked[i] ?? "")) i++;
+    if (masked[i] === "<") {
+      i = skipBalanced(masked, i, "<", ">");
+      if (i === -1) continue;
+      while (/\s/.test(masked[i] ?? "")) i++;
     }
-    return null;
+    if (masked[i] !== "(") continue;
+    const afterParams = skipBalanced(masked, i, "(", ")");
+    if (afterParams === -1) continue;
+
+    const braceAt = masked.indexOf("{", afterParams);
+    const semicolonAt = masked.indexOf(";", afterParams);
+    if (braceAt === -1 || (semicolonAt !== -1 && semicolonAt < braceAt)) continue;
+
+    const end = skipBalanced(masked, braceAt, "{", "}");
+    if (end === -1) continue;
+    bodies.push([braceAt + 1, end - 1]);
   }
-  return null;
+  return bodies;
 }
 
 function escapeRegex(str: string): string {

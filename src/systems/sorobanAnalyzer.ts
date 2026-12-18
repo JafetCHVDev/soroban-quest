@@ -19,7 +19,7 @@
    honest, deterministic, and testable in Node.
    ========================================== */
 
-import { validateCode, type Check, type ValidationResult } from "./codeValidator";
+import { maskSource, validateCode, type Check, type ValidationResult } from "./codeValidator";
 
 /** Diagnostic severities (string form; wasmCompiler maps these to Monaco). */
 export const DiagnosticSeverity = {
@@ -297,7 +297,7 @@ function checkMissionSemantics(
     let loc = { line: 1, column: 1, endColumn: 2 };
     const check = r.check || {};
     if (check.name) loc = locate(code, check.name);
-    else if (check.function) loc = locate(code, `fn ${check.function}`);
+    else if (check.function) loc = locate(maskSource(code, { literals: true }), `fn ${check.function}`);
     else if (check.pattern) loc = locate(code, check.pattern);
     else if (check.typeName) loc = locate(code, check.typeName);
     else if (check.module) loc = locate(code, check.module);
