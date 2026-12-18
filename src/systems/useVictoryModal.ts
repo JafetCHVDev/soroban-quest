@@ -8,6 +8,7 @@ import type { MutableRefObject } from "react";
 
 export interface VictoryData {
   xp: number;
+  gold?: number;
   leveledUp: boolean;
   newLevel: number;
   newBadges: string[];

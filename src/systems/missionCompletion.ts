@@ -25,6 +25,8 @@ export interface CompletedMissionState extends GameState {
 export interface MissionCompletionResult {
   newState: CompletedMissionState;
   bonusXp: number;
+  xpEarned: number;
+  goldEarned: number;
 }
 
 /**
@@ -43,7 +45,9 @@ export function completeMissionWithDailyBonus(
     ? completeMission(state, missionId, xpReward)
     : state;
   // A repeat completion awards nothing, so there is no daily bonus to add.
-  if (completedState.alreadyCompleted) return { newState: completedState, bonusXp: 0 };
+  if (completedState.alreadyCompleted) {
+    return { newState: completedState, bonusXp: 0, xpEarned: 0, goldEarned: 0 };
+  }
 
   // Re-load state immediately before awarding bonus to reduce race window
   const currentState = loadProgress();
@@ -72,5 +76,8 @@ export function completeMissionWithDailyBonus(
   }
   newState.dailyChallengeCompletedDates = newCompletedDates;
 
-  return { newState, bonusXp };
+  const xpEarned = newState.xp - state.xp;
+  const goldEarned = (newState.gold || 0) - (state.gold || 0);
+
+  return { newState, bonusXp, xpEarned, goldEarned };
 }

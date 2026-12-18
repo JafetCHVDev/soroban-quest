@@ -313,25 +313,136 @@ describe("gameEngine core logic", () => {
   });
 
   describe("inventory and equip logic", () => {
-    it("awardXP doubles XP when xp-boost is equipped", () => {
-      const s = { ...baseState, inventory: { owned: ['xp-boost'], equipped: ['xp-boost'] }, xp: 0, level: 1 };
-      const newState = awardXP(s, 50);
-      expect(newState.xp).toBe(100);
+    const daysAgoIso = (days) => {
+      const d = new Date();
+      d.setUTCDate(d.getUTCDate() - days);
+      return d.toISOString().split("T")[0];
+    };
+
+    it("awardXP doubles XP once when xp-boost is equipped and removes it from owned and equipped", () => {
+      const s = {
+        ...baseState,
+        inventory: { owned: ["avatar-pack-1", "xp-boost"], equipped: ["avatar-pack-1", "xp-boost"] },
+        xp: 0,
+        level: 1,
+      };
+      const afterFirst = awardXP(s, 100);
+      expect(afterFirst.xp).toBe(200);
+      expect(afterFirst.inventory.owned).toEqual(["avatar-pack-1"]);
+      expect(afterFirst.inventory.equipped).toEqual(["avatar-pack-1"]);
+
+      const afterSecond = awardXP(afterFirst, 100);
+      expect(afterSecond.xp).toBe(300);
     });
 
-    it("updateStreak uses streak-freeze when equipped", () => {
-      const today = new Date().toISOString().split("T")[0];
-      const twoDaysAgo = new Date();
-      twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
-      
-      const s = { 
-        ...baseState, 
-        lastLogin: twoDaysAgo.toISOString(), 
-        streak: 5, 
-        inventory: { owned: ['streak-freeze'], equipped: ['streak-freeze'] } 
+    it("awardXP does not double or consume xp-boost when it is owned but not equipped", () => {
+      const s = {
+        ...baseState,
+        inventory: { owned: ["xp-boost"], equipped: [] },
+        xp: 0,
+        level: 1,
+      };
+      const out = awardXP(s, 100);
+      expect(out.xp).toBe(100);
+      expect(out.inventory.owned).toEqual(["xp-boost"]);
+      expect(out.inventory.equipped).toEqual([]);
+    });
+
+    it("awardXP keeps the legacy purchasedItems path working and consumes xp-boost once", () => {
+      const s = { ...baseState, purchasedItems: ["avatar-pack-1", "xp-boost"], xp: 0, level: 1 };
+      const afterFirst = awardXP(s, 100);
+      expect(afterFirst.xp).toBe(200);
+      expect(afterFirst.purchasedItems).toEqual(["avatar-pack-1"]);
+
+      const afterSecond = awardXP(afterFirst, 100);
+      expect(afterSecond.xp).toBe(300);
+    });
+
+    it("completeMission consumes xp-boost on first completion and does not consume it on replay", () => {
+      const firstMissionState = {
+        ...baseState,
+        completedMissions: [],
+        inventory: { owned: ["xp-boost"], equipped: ["xp-boost"] },
+        xp: 0,
+        level: 1,
+      };
+      const afterFirst = completeMission(firstMissionState, "hello-soroban", 100);
+      expect(afterFirst.xp).toBe(200);
+      expect(afterFirst.inventory.owned).not.toContain("xp-boost");
+      expect(afterFirst.inventory.equipped).not.toContain("xp-boost");
+
+      const replayWithBoost = {
+        ...afterFirst,
+        inventory: { owned: ["xp-boost"], equipped: ["xp-boost"] },
+      };
+      const afterReplay = completeMission(replayWithBoost, "hello-soroban", 100);
+      expect(afterReplay.alreadyCompleted).toBe(true);
+      expect(afterReplay.xp).toBe(200);
+      expect(afterReplay.inventory.owned).toContain("xp-boost");
+      expect(afterReplay.inventory.equipped).toContain("xp-boost");
+    });
+
+    it("updateStreak preserves streak for one missed day, consumes streak-freeze, and resets on a later miss", () => {
+      const s = {
+        ...baseState,
+        lastLogin: daysAgoIso(2),
+        streak: 5,
+        inventory: { owned: ["avatar-pack-1", "streak-freeze"], equipped: ["avatar-pack-1", "streak-freeze"] },
       };
       const out = updateStreak(s);
-      expect(out.streak).toBe(5); // Streak freeze worked, streak preserved
+      expect(out.streak).toBe(5);
+      expect(out.inventory.owned).toEqual(["avatar-pack-1"]);
+      expect(out.inventory.equipped).toEqual(["avatar-pack-1"]);
+
+      // A subsequent missed day without another freeze resets the streak
+      const laterMiss = updateStreak({ ...out, lastLogin: daysAgoIso(2) });
+      expect(laterMiss.streak).toBe(1);
+    });
+
+    it("updateStreak resets streak when more than one day is missed even with streak-freeze equipped", () => {
+      const s = {
+        ...baseState,
+        lastLogin: daysAgoIso(3),
+        streak: 9,
+        inventory: { owned: ["streak-freeze"], equipped: ["streak-freeze"] },
+      };
+      const out = updateStreak(s);
+      expect(out.streak).toBe(1);
+      expect(out.inventory.owned).toEqual(["streak-freeze"]);
+      expect(out.inventory.equipped).toEqual(["streak-freeze"]);
+    });
+
+    it("updateStreak does not consume streak-freeze on consecutive-day login", () => {
+      const s = {
+        ...baseState,
+        lastLogin: daysAgoIso(1),
+        streak: 4,
+        inventory: { owned: ["streak-freeze"], equipped: ["streak-freeze"] },
+      };
+      const out = updateStreak(s);
+      expect(out.streak).toBe(5);
+      expect(out.inventory.owned).toEqual(["streak-freeze"]);
+      expect(out.inventory.equipped).toEqual(["streak-freeze"]);
+    });
+
+    it("updateStreak keeps the legacy purchasedItems path working for streak-freeze", () => {
+      const oneMissed = updateStreak({
+        ...baseState,
+        lastLogin: daysAgoIso(2),
+        streak: 9,
+        purchasedItems: ["avatar-pack-1", "streak-freeze"],
+      });
+      expect(oneMissed.streak).toBe(9);
+      expect(oneMissed.purchasedItems).toEqual(["avatar-pack-1"]);
+
+      const longAbsence = updateStreak({
+        ...baseState,
+        lastLogin: daysAgoIso(60),
+        streak: 9,
+        purchasedItems: ["streak-freeze"],
+      });
+      expect(longAbsence.streak).toBe(1);
+      expect(longAbsence.purchasedItems).toEqual(["streak-freeze"]);
     });
   });
 });
