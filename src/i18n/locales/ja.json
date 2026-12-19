@@ -32,6 +32,7 @@
     "sections": {
       "navigation": "ナビゲーション",
       "editor": "コードエディター",
+      "mission": "ミッションページ（エディター外）",
       "general": "一般"
     },
     "nav": {
@@ -45,8 +46,12 @@
       "runTests": "コード実行 / テスト実行",
       "resetTemplate": "テンプレートをリセット",
       "showSolution": "解答を表示",
-      "toggleHints": "ヒントを表示/非表示",
-      "toggleTheme": "エディターテーマを切り替え"
+      "showHint": "次のヒントを表示",
+      "toggleTheme": "ライト/ダークテーマを切り替え"
+    },
+    "mission": {
+      "next": "次のミッション",
+      "previous": "前のミッション"
     },
     "general": {
       "openModal": "キーボードショートカットを開く",

@@ -31,6 +31,7 @@
     "sections": {
       "navigation": "Navigation",
       "editor": "Éditeur de code",
+      "mission": "Page de mission (hors de l'éditeur)",
       "general": "Général"
     },
     "nav": {
@@ -44,8 +45,12 @@
       "runTests": "Exécuter le code / les tests",
       "resetTemplate": "Réinitialiser le modèle",
       "showSolution": "Afficher la solution",
-      "toggleHints": "Afficher ou masquer les indices",
-      "toggleTheme": "Changer le thème de l'éditeur"
+      "showHint": "Afficher l'indice suivant",
+      "toggleTheme": "Basculer entre thème clair et sombre"
+    },
+    "mission": {
+      "next": "Mission suivante",
+      "previous": "Mission précédente"
     },
     "general": {
       "openModal": "Ouvrir la fenêtre des raccourcis",

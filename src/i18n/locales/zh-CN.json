@@ -32,6 +32,7 @@
     "sections": {
       "navigation": "导航",
       "editor": "代码编辑器",
+      "mission": "任务页面（编辑器外）",
       "general": "通用"
     },
     "nav": {
@@ -45,8 +46,12 @@
       "runTests": "运行代码 / 测试",
       "resetTemplate": "重置模板",
       "showSolution": "显示解答",
-      "toggleHints": "切换提示",
-      "toggleTheme": "切换编辑器主题"
+      "showHint": "显示下一条提示",
+      "toggleTheme": "切换浅色/深色主题"
+    },
+    "mission": {
+      "next": "下一个任务",
+      "previous": "上一个任务"
     },
     "general": {
       "openModal": "打开快捷键窗口",

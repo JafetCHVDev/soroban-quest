@@ -11,6 +11,7 @@ import { loadProgress, saveProgress } from './systems/storage';
 import { updateStreak } from './systems/gameEngine';
 import { scheduleCloudSync } from './systems/cloudSync';
 import { useKeyboardShortcuts } from './systems/useKeyboardShortcuts';
+import { dispatchShortcutAction } from './systems/shortcutActions';
 import { useTranslation } from './i18n/useTranslation';
 import KeyboardShortcuts from './components/KeyboardShortcuts';
 import './systems/Toast.css';
@@ -82,27 +83,26 @@ function AppContent(): ReactElement {
   useKeyboardShortcuts({
     isOpen: isShortcutsOpen,
     setIsOpen: setIsShortcutsOpen,
-    onAction: (action: string): void => {
+    onAction: (action: string): boolean => {
       switch (action) {
         case 'home':
           navigate('/');
-          break;
+          return true;
         case 'campaigns':
           navigate('/campaigns');
-          break;
+          return true;
         case 'missions':
           navigate('/missions');
-          break;
+          return true;
         case 'profile':
           navigate('/profile');
-          break;
+          return true;
         case 'journal':
           navigate('/journal');
-          break;
+          return true;
         default:
-          // Editor & mission specific actions can be dispatched or listened to via custom events if needed
-          window.dispatchEvent(new CustomEvent('soroban:shortcut', { detail: { action } }));
-          break;
+          // Theme and mission actions belong to the component that can run them
+          return dispatchShortcutAction(action);
       }
     },
   });
