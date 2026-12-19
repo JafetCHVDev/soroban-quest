@@ -244,4 +244,132 @@ describe('useCodeRecorder', () => {
     });
     expect(setItemSpy).not.toHaveBeenCalled();
   });
+
+  it('keeps a started run tied to mission A when completeRecording from A is called after switching to mission B', () => {
+    const { result, rerender } = renderHook(
+      ({ missionId }) =>
+        useCodeRecorder({
+          missionId,
+          initialCode: `template-${missionId}`,
+          isReady: true,
+          profileId: 'player-1',
+        }),
+      { initialProps: { missionId: 'mission-a' } }
+    );
+
+    act(() => {
+      result.current.recordEdit('solution-a');
+      result.current.recordRunTests('solution-a');
+    });
+
+    const completeMissionA = result.current.completeRecording;
+
+    // Player navigates to mission B before mission A's async run finishes
+    rerender({ missionId: 'mission-b' });
+
+    act(() => {
+      result.current.recordEdit('draft-b');
+    });
+
+    // Mission A's run finishes and invokes the completeRecording callback obtained in A
+    act(() => {
+      completeMissionA('solution-a');
+    });
+
+    expect(CodeRecorder.hasRecording('mission-a', 'player-1')).toBe(true);
+    expect(CodeRecorder.hasRecording('mission-b', 'player-1')).toBe(false);
+    expect(result.current.hasReplay).toBe(false);
+
+    const replayA = CodeRecorder.loadRecording('mission-a', 'player-1');
+    expect(replayA.missionId).toBe('mission-a');
+    expect(replayA.events.map((e) => [e.type, e.content])).toEqual([
+      ['edit', 'template-mission-a'],
+      ['edit', 'solution-a'],
+      ['run', ''],
+    ]);
+
+    // Mission B continues recording normally and saves only its own solution
+    act(() => {
+      result.current.recordRunTests('solution-b');
+      result.current.completeRecording('solution-b');
+    });
+
+    expect(result.current.hasReplay).toBe(true);
+    const replayB = result.current.loadReplay();
+    expect(replayB.missionId).toBe('mission-b');
+    expect(replayB.events.some((e) => e.content === 'solution-a')).toBe(false);
+    expect(replayB.events.some((e) => e.content === 'solution-b')).toBe(true);
+  });
+
+  it('records and replaces the replay when improving code and passing again without pressing Reset', () => {
+    const { result } = renderHook(() =>
+      useCodeRecorder({
+        missionId: 'hello-soroban',
+        initialCode: 'template',
+        isReady: true,
+        profileId: 'player-1',
+      })
+    );
+
+    // First completion
+    act(() => {
+      result.current.recordEdit('first-solution');
+      result.current.recordRunTests('first-solution');
+      result.current.completeRecording('first-solution');
+    });
+
+    expect(result.current.hasReplay).toBe(true);
+
+    // Player closes victory modal, edits code without clicking Reset, and passes again
+    act(() => {
+      result.current.recordEdit('improved-solution');
+      result.current.recordRunTests('improved-solution');
+      result.current.completeRecording('improved-solution');
+    });
+
+    const replay = result.current.loadReplay();
+    expect(replay.events.map((e) => [e.type, e.content])).toEqual([
+      ['edit', 'first-solution'],
+      ['edit', 'improved-solution'],
+      ['run', ''],
+    ]);
+  });
+
+  it('preserves the previous replay when saving a repeat pass fails with quota exceeded', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = renderHook(() =>
+      useCodeRecorder({
+        missionId: 'hello-soroban',
+        initialCode: 'template',
+        isReady: true,
+        profileId: 'player-1',
+      })
+    );
+
+    act(() => {
+      result.current.recordEdit('first-solution');
+      result.current.recordRunTests('first-solution');
+      result.current.completeRecording('first-solution');
+    });
+
+    const originalSetItem = storage.setItem;
+    storage.setItem = vi.fn(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    act(() => {
+      result.current.recordEdit('second-solution');
+      result.current.recordRunTests('second-solution');
+      result.current.completeRecording('second-solution');
+    });
+
+    storage.setItem = originalSetItem;
+
+    expect(result.current.hasReplay).toBe(true);
+    const replay = result.current.loadReplay();
+    expect(replay).not.toBeNull();
+    expect(replay.events.some((e) => e.content === 'first-solution')).toBe(true);
+
+    warnSpy.mockRestore();
+  });
 });

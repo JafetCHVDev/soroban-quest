@@ -308,21 +308,30 @@ describe('CodeRecorder', () => {
       expect(new TextEncoder().encode(raw).length).toBeLessThanOrEqual(MAX_STORAGE_SIZE);
     });
 
-    it('clears storage if writing fails (e.g. quota exceeded)', () => {
-      const recorder = new CodeRecorder('mission-1');
-      recorder.startRecording('code');
-      storage['soroban_quest_replays_player-1_mission-1'] = 'pre-existing';
+    it('keeps the previous recording intact if writing fails (e.g. quota exceeded)', () => {
+      const previous = new CodeRecorder('mission-1');
+      previous.startRecording('template');
+      previous.recordRunTests('good-solution');
+      previous.stopRecording('good-solution');
+      const previousRaw = storage['soroban_quest_replays_player-1_mission-1'];
+
+      const next = new CodeRecorder('mission-1');
+      next.startRecording('template');
+      next.recordRunTests('new-solution');
 
       const originalSetItem = localStorage.setItem;
       localStorage.setItem = vi.fn(() => {
         throw new Error('QuotaExceededError');
       });
 
-      expect(() => recorder.stopRecording()).not.toThrow();
-      expect(storage['soroban_quest_replays_player-1_mission-1']).toBeUndefined();
+      expect(() => next.stopRecording('new-solution')).not.toThrow();
       expect(warnSpy).toHaveBeenCalledWith("Failed to save recording:", expect.any(Error));
 
       localStorage.setItem = originalSetItem;
+
+      expect(storage['soroban_quest_replays_player-1_mission-1']).toBe(previousRaw);
+      const loaded = CodeRecorder.loadRecording('mission-1');
+      expect(loaded.events.some((e) => e.content === 'good-solution')).toBe(true);
     });
   });
 

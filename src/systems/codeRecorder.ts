@@ -162,6 +162,8 @@ class CodeRecorder {
   baselineCode: string;
   hasTrimmedEvents: boolean;
   isRecording: boolean;
+  wasCancelled: boolean;
+  hasCompleted: boolean;
 
   constructor(missionId: string, profileId?: string) {
     this.missionId = missionId;
@@ -175,6 +177,8 @@ class CodeRecorder {
     this.baselineCode = "";
     this.hasTrimmedEvents = false;
     this.isRecording = false;
+    this.wasCancelled = false;
+    this.hasCompleted = false;
   }
 
   static getStorageKey(missionId: string, profileId?: string): string {
@@ -213,6 +217,8 @@ class CodeRecorder {
     this.baselineCode = initialCode;
     this.hasTrimmedEvents = false;
     this.isRecording = true;
+    this.wasCancelled = false;
+    this.hasCompleted = false;
 
     // Add initial state event
     this.addEvent("edit", initialCode);
@@ -220,16 +226,31 @@ class CodeRecorder {
 
   // Stop recording, flush any pending edit, and save to localStorage
   stopRecording(finalCode?: string): void {
-    if (!this.isRecording) return;
+    const completingCancelledRun =
+      !this.isRecording && this.wasCancelled && !this.hasCompleted;
+    if (!this.isRecording && !completingCancelledRun) return;
 
-    this.flushPendingEdit();
+    if (this.isRecording) {
+      this.flushPendingEdit();
+    } else if (this.pendingCode !== null) {
+      const codeToCommit = this.pendingCode;
+      this.pendingCode = null;
+      if (codeToCommit !== this.lastCodeState) {
+        this.isRecording = true;
+        this.addEvent("edit", codeToCommit);
+        this.lastCodeState = codeToCommit;
+      }
+    }
 
     if (typeof finalCode === "string" && finalCode !== this.lastCodeState) {
+      this.isRecording = true;
       this.addEvent("edit", finalCode);
       this.lastCodeState = finalCode;
     }
 
     this.isRecording = false;
+    this.wasCancelled = false;
+    this.hasCompleted = true;
     this.clearDebounceTimer();
 
     // Save to localStorage
@@ -239,7 +260,9 @@ class CodeRecorder {
   // Abort the active session without overwriting any existing saved recording
   cancelRecording(): void {
     this.clearDebounceTimer();
-    this.pendingCode = null;
+    if (this.isRecording) {
+      this.wasCancelled = true;
+    }
     this.isRecording = false;
   }
 
@@ -419,13 +442,8 @@ class CodeRecorder {
 
       localStorage.setItem(this.storageKey, serialized);
     } catch (error) {
+      // Keep any previously saved replay intact if writing the new one fails
       console.warn("Failed to save recording:", error);
-      // Clear storage if quota exceeded
-      try {
-        localStorage.removeItem(this.storageKey);
-      } catch (clearError) {
-        console.warn("Failed to clear recording storage:", clearError);
-      }
     }
   }
 

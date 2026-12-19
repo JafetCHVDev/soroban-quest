@@ -42,8 +42,14 @@ export function useCodeRecorder({
 }: UseCodeRecorderOptions): UseCodeRecorderReturn {
   const resolvedProfileId = resolveActiveProfile(profileId);
   const recorderRef = useRef<CodeRecorder | null>(null);
+  const sessionsRef = useRef<WeakMap<object, CodeRecorder>>(new WeakMap());
   const initialCodeRef = useRef(initialCode);
   const [saveTick, setSaveTick] = useState(0);
+
+  const sessionToken = useMemo(
+    () => ({ missionId, resolvedProfileId, isReady }),
+    [missionId, resolvedProfileId, isReady]
+  );
 
   useEffect(() => {
     initialCodeRef.current = initialCode;
@@ -66,6 +72,7 @@ export function useCodeRecorder({
     const recorder = new CodeRecorder(missionId, resolvedProfileId);
     recorder.startRecording(initialCodeRef.current);
     recorderRef.current = recorder;
+    sessionsRef.current.set(sessionToken, recorder);
 
     return () => {
       recorder.cancelRecording();
@@ -73,41 +80,87 @@ export function useCodeRecorder({
         recorderRef.current = null;
       }
     };
-  }, [missionId, resolvedProfileId, isReady]);
+  }, [missionId, resolvedProfileId, isReady, sessionToken]);
 
-  const recordEdit = useCallback((newCode: string): void => {
-    recorderRef.current?.recordCodeEdit(newCode);
-  }, []);
+  const recordEdit = useCallback(
+    (newCode: string): void => {
+      const recorder = sessionsRef.current.get(sessionToken);
+      if (!recorder || recorder.wasCancelled) return;
 
-  const recordRunTests = useCallback((currentCode?: string): void => {
-    recorderRef.current?.recordRunTests(currentCode);
-  }, []);
+      if (!recorder.isRecording) {
+        if (newCode === recorder.lastCodeState) return;
+        recorder.startRecording(recorder.lastCodeState);
+      }
+      recorder.recordCodeEdit(newCode);
+    },
+    [sessionToken]
+  );
 
-  const recordHint = useCallback((hintIndex: number): void => {
-    recorderRef.current?.recordHint(hintIndex);
-  }, []);
+  const recordRunTests = useCallback(
+    (currentCode?: string): void => {
+      const recorder = sessionsRef.current.get(sessionToken);
+      if (!recorder || recorder.wasCancelled) return;
 
-  const recordReset = useCallback((resetCode?: string): void => {
-    const recorder = recorderRef.current;
-    if (!recorder) return;
+      if (!recorder.isRecording) {
+        recorder.startRecording(recorder.lastCodeState);
+      }
+      recorder.recordRunTests(currentCode);
+    },
+    [sessionToken]
+  );
 
-    // If the user already completed on this mount and clicks Reset to practice again,
-    // start a fresh in-memory session so a subsequent completion records the new attempt.
-    if (!recorder.isRecording) {
-      recorder.startRecording(resetCode ?? initialCodeRef.current);
-      return;
-    }
-    recorder.recordReset(resetCode);
-  }, []);
+  const recordHint = useCallback(
+    (hintIndex: number): void => {
+      const recorder = sessionsRef.current.get(sessionToken);
+      if (!recorder || recorder.wasCancelled) return;
+
+      if (!recorder.isRecording) {
+        recorder.startRecording(recorder.lastCodeState);
+      }
+      recorder.recordHint(hintIndex);
+    },
+    [sessionToken]
+  );
+
+  const recordReset = useCallback(
+    (resetCode?: string): void => {
+      const recorder = sessionsRef.current.get(sessionToken);
+      if (!recorder || recorder.wasCancelled) return;
+
+      // If the user already completed on this mount and clicks Reset to practice again,
+      // start a fresh in-memory session so a subsequent completion records the new attempt.
+      if (!recorder.isRecording) {
+        recorder.startRecording(resetCode ?? initialCodeRef.current);
+        return;
+      }
+      recorder.recordReset(resetCode);
+    },
+    [sessionToken]
+  );
 
   const completeRecording = useCallback(
     (finalCode?: string): void => {
-      const recorder = recorderRef.current;
+      const recorder = sessionsRef.current.get(sessionToken);
       if (!recorder) return;
+
+      if (
+        !recorder.isRecording &&
+        !recorder.wasCancelled &&
+        recorder.hasCompleted &&
+        recorderRef.current === recorder &&
+        typeof finalCode === 'string' &&
+        finalCode !== recorder.lastCodeState
+      ) {
+        recorder.startRecording(recorder.lastCodeState);
+      }
+
       recorder.stopRecording(finalCode);
-      setSaveTick((prev) => prev + 1);
+
+      if (recorderRef.current === recorder) {
+        setSaveTick((prev) => prev + 1);
+      }
     },
-    []
+    [sessionToken]
   );
 
   const loadReplay = useCallback((): RecordingData | null => {
