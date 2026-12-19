@@ -21,6 +21,7 @@ import {
 } from './storage';
 import { authService } from './authService';
 import { cloudSyncService, scheduleCloudSync } from './cloudSync';
+import { clearLog } from './activityLogger';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import { useTranslation } from '../i18n/useTranslation';
 import { type GameState, type Profile, type ProfileSlot } from '../types/game';
@@ -167,6 +168,7 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
 
   const handleConfirmReset = useCallback((): void => {
     const defaultState = resetProgressStorage();
+    clearLog();
     setProgressState(defaultState);
     setProfiles(loadProfiles());
     setIsResetConfirmOpen(false);
