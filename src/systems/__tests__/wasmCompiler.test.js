@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { analyze, DiagnosticSeverity, AnalyzerEngine } from '../sorobanAnalyzer';
+import {
+  analyze,
+  DiagnosticSeverity,
+  AnalyzerEngine,
+  maskCommentsAndLiterals,
+} from '../sorobanAnalyzer';
 import { WasmCompiler } from '../wasmCompiler.js';
 
 const GOOD = `#![no_std]
@@ -50,6 +55,17 @@ describe('sorobanAnalyzer', () => {
   it('ignores delimiters inside strings and comments', () => {
     const res = analyze(`${GOOD}\n// a stray } in a comment and "a { in a string"`);
     expect(res.ok).toBe(true);
+  });
+
+  it('ignores delimiters inside nested block comments', () => {
+    const res = analyze(`${GOOD}\n/* outer /* inner */ a stray } */`);
+    expect(res.ok).toBe(true);
+  });
+
+  it('masks comments and literals without moving other characters', () => {
+    // '_' is a char literal, '_ a lifetime; an unterminated raw string runs to the end.
+    const src = "let c = '_'; // x\nf(&'_ T, r#\"{\n";
+    expect(maskCommentsAndLiterals(src)).toBe("let c =    ;     \nf(&'_ T,     \n");
   });
 
   it('errors when soroban_sdk import is missing', () => {

@@ -76,6 +76,51 @@ describe("testRunner system", () => {
         message: "✓ Basic syntax looks good",
       });
     });
+
+    it.each([
+      ["a line comment", "pub fn hello() {} // done :)"],
+      ["a line comment with an opening brace", "pub fn hello() {} // open {"],
+      ["nested block comments", "pub fn hello() { /* outer /* inner ) */ still { comment */ }"],
+      ["a string with an escaped quote", 'pub fn hello() { let s = "a \\" ( b"; }'],
+      ["char literals", "pub fn hello() { let a = '('; let b = '}'; let c = '\\''; }"],
+      ["a lifetime next to a char literal", "pub fn hello<'a>(x: &'a str) { let c = '{'; }"],
+      ["an anonymous lifetime", "fn f(x: &'_ str) { let a = 1; }"],
+      ["an anonymous lifetime in generics", "fn fmt(&self, f: &mut Formatter<'_>) -> R { Ok(()) }"],
+      ["an underscore char literal", "fn f() { let c = '_'; let d = '{'; }"],
+      ["byte char literals", "fn f() { let b = b'!'; let c = b'('; }"],
+      ["a raw string", 'fn f() { let p = r"C:\\"; g(); }'],
+      ["a raw string with hashes", 'fn f() { let s = r#"a " ) " b"#; }'],
+      ["raw byte strings", 'fn f() { let s = br"\\"; let t = br##"( "#"##; }'],
+      ["raw C strings", 'fn f() { let a = cr"\\"; let b = cr#"("#; g(); }'],
+      ["a non-ASCII lifetime", "fn f<'é>(x: &'é str) { let c = 'é'; g(x) }"],
+      ["an XID_Start lifetime", "pub fn f<'℘>(x: &'℘ str) -> &'℘ str { x }"],
+      ["a lifetime outside the BMP", "pub fn f<'𝒜>(x: &'𝒜 str) -> &'𝒜 str { x }"],
+      ["non-BMP and symbol char literals", "fn f() { let a = '𝒜'; let b = '℘'; let c = '{'; g('(', '😀'); }"],
+    ])("ignores unpaired brackets inside %s", async (_name, code) => {
+      const result = await runTests(code, { checks: [] });
+      expect(result.results[0]).toEqual({
+        phase: "syntax",
+        label: "🔍 Checking syntax...",
+        passed: true,
+        message: "✓ Basic syntax looks good",
+      });
+    });
+
+    it.each([
+      ["pub fn hello() { // }", "✗ Unbalanced braces: missing }"],
+      ['pub fn hello() { let s = "{"; }}', "✗ Unexpected closing brace }"],
+      ["pub fn hello() { /* ) */ foo(; }", "✗ Unbalanced parentheses"],
+      ["pub fn hello() { let c = '('; ) }", "✗ Unexpected closing parenthesis )"],
+      ["pub fn f<'℘>(x: &'℘ str) -> &'℘ str { x", "✗ Unbalanced braces: missing }"],
+    ])("still fails really unbalanced code %s", async (code, message) => {
+      const result = await runTests(code, { checks: [] });
+      expect(result.results[0]).toEqual({
+        phase: "syntax",
+        label: "🔍 Checking syntax...",
+        passed: false,
+        message,
+      });
+    });
   });
 
   describe("Phase 2 - Structural Validation", () => {

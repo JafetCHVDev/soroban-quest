@@ -74,77 +74,123 @@ function makeDiagnostic({
 }
 
 /**
- * Walk the source once, skipping string/char literals and comments, and
- * report the first unbalanced delimiter with an accurate line/column.
+ * Replace comments (line and nested block comments) and string/char
+ * literals with spaces, keeping newlines, so every other character stays
+ * at the same line/column. Lifetimes such as `'a` are left as code.
+ */
+export function maskCommentsAndLiterals(code: string): string {
+  let out = "";
+  let blockDepth = 0;
+  let inLineComment = false;
+  let inString = false;
+  let inChar = false;
+
+  const mask = (ch: string | undefined) =>
+    ch === undefined ? "" : ch === "\n" ? "\n" : " ";
+  const isIdentChar = (ch: string | undefined) => ch !== undefined && /[A-Za-z0-9_]/.test(ch);
+
+  for (let i = 0; i < code.length; i++) {
+    const ch = code[i];
+    const next = code[i + 1];
+    const prev = code[i - 1];
+
+    if (inLineComment) {
+      if (ch === "\n") inLineComment = false;
+      out += mask(ch);
+      continue;
+    }
+    if (blockDepth > 0) {
+      if (ch === "/" && next === "*") {
+        blockDepth++;
+        out += mask(ch) + mask(next);
+        i++;
+      } else if (ch === "*" && next === "/") {
+        blockDepth--;
+        out += mask(ch) + mask(next);
+        i++;
+      } else {
+        out += mask(ch);
+      }
+      continue;
+    }
+    if (inString || inChar) {
+      if (ch === "\\") {
+        out += mask(ch) + mask(next);
+        i++;
+        continue;
+      }
+      if (inString && ch === '"') inString = false;
+      if (inChar && ch === "'") inChar = false;
+      out += mask(ch);
+      continue;
+    }
+
+    // Not inside a literal/comment — detect entries.
+    if (ch === "/" && next === "/") {
+      inLineComment = true;
+      out += mask(ch);
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      blockDepth = 1;
+      out += mask(ch) + mask(next);
+      i++;
+      continue;
+    }
+    // Raw strings `r"..."`, `r#"..."#`, `br"..."`, `cr"..."`: no escapes, closed by `"` plus the same #s.
+    const standalone =
+      !isIdentChar(prev) || ((prev === "b" || prev === "c") && !isIdentChar(code[i - 2]));
+    if (ch === "r" && standalone) {
+      let j = i + 1;
+      while (code[j] === "#") j++;
+      if (code[j] === '"') {
+        const close = '"' + "#".repeat(j - i - 1);
+        const end = code.indexOf(close, j + 1);
+        const stop = end === -1 ? code.length : end + close.length;
+        for (; i < stop; i++) out += mask(code[i]);
+        i--;
+        continue;
+      }
+    }
+    if (ch === '"') {
+      inString = true;
+      out += mask(ch);
+      continue;
+    }
+    // A ' opens a char literal (`'x'`, `'\n'`, `b'x'`) unless it starts a lifetime (`'a`, `'_`).
+    if (ch === "'" && standalone) {
+      const nextChar = String.fromCodePoint(code.codePointAt(i + 1) ?? 32);
+      if (
+        next === "\\" ||
+        code[i + 1 + nextChar.length] === "'" ||
+        !/[\p{XID_Start}_]/u.test(nextChar)
+      ) {
+        inChar = true;
+        out += mask(ch);
+        continue;
+      }
+    }
+
+    out += ch;
+  }
+
+  return out;
+}
+
+/**
+ * Report the first unbalanced delimiter outside comments and literals (see
+ * `maskCommentsAndLiterals`) with an accurate line/column.
  * Mirrors the shape of rustc's "unclosed/mismatched delimiter" errors.
  */
 function checkDelimiters(code: string): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const stack: Array<{ ch: string; line: number; column: number }> = [];
-  const lines = code.split("\n");
-
-  let inLineComment = false;
-  let inBlockComment = false;
-  let inString = false;
-  let inChar = false;
-  let stringDelim = "";
+  const lines = maskCommentsAndLiterals(code).split("\n");
 
   for (let row = 0; row < lines.length; row++) {
     const text = lines[row];
     for (let col = 0; col < text.length; col++) {
       const ch = text[col];
-      const next = text[col + 1];
-      const prev = text[col - 1];
-
-      if (inLineComment) break; // rest of line is a comment
-      if (inBlockComment) {
-        if (ch === "*" && next === "/") {
-          inBlockComment = false;
-          col++;
-        }
-        continue;
-      }
-      if (inString) {
-        if (ch === "\\") {
-          col++;
-          continue;
-        }
-        if (ch === stringDelim) inString = false;
-        continue;
-      }
-      if (inChar) {
-        if (ch === "\\") {
-          col++;
-          continue;
-        }
-        if (ch === "'") inChar = false;
-        continue;
-      }
-
-      // Not inside a literal/comment — detect entries.
-      if (ch === "/" && next === "/") {
-        inLineComment = true;
-        break;
-      }
-      if (ch === "/" && next === "*") {
-        inBlockComment = true;
-        col++;
-        continue;
-      }
-      if (ch === '"') {
-        inString = true;
-        stringDelim = '"';
-        continue;
-      }
-      // A lone ' that is not a lifetime (`'a`) opens a char literal.
-      if (
-        ch === "'" &&
-        !/[A-Za-z0-9_]/.test(prev ?? "") &&
-        /[^A-Za-z]/.test(next ?? " ")
-      ) {
-        inChar = true;
-        continue;
-      }
 
       if (OPEN_TO_CLOSE[ch]) {
         stack.push({ ch, line: row + 1, column: col + 1 });
@@ -178,7 +224,6 @@ function checkDelimiters(code: string): Diagnostic[] {
         }
       }
     }
-    inLineComment = false; // reset per line
   }
 
   if (stack.length > 0) {
