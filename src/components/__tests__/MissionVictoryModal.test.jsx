@@ -46,6 +46,12 @@ describe('MissionVictoryModal', () => {
     expect(props.modalRef.current).toBe(screen.getByRole('dialog'));
   });
 
+  it('shows explicit gold when provided so boosted XP does not inflate displayed gold', () => {
+    renderModal({ victoryData: { xp: 200, gold: 50, leveledUp: false, newLevel: 1, newBadges: [] } });
+    expect(screen.getByText('+200 XP')).toBeTruthy();
+    expect(screen.getByText('+50 Gold')).toBeTruthy();
+  });
+
   it('clamps the level-up rank to the highest rank title', () => {
     renderModal({ victoryData: { xp: 150, leveledUp: true, newLevel: 42, newBadges: [] } });
     expect(

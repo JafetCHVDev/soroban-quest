@@ -119,7 +119,7 @@ export function useMissionCompileRunner({
       if (showToast) showToast(t("missionDetail.toasts.validated"), "success");
       await delay(500);
 
-      const { newState, bonusXp } = completeMissionWithDailyBonus(
+      const { newState, xpEarned, goldEarned } = completeMissionWithDailyBonus(
         missionId,
         mission.xpReward,
         language,
@@ -128,7 +128,8 @@ export function useMissionCompileRunner({
       if (!newState.alreadyCompleted) {
         saveProgress(newState);
         onVictory({
-          xp: mission.xpReward + bonusXp,
+          xp: xpEarned,
+          gold: goldEarned,
           leveledUp: Boolean(newState.leveledUp),
           newLevel: newState.level,
           newBadges: newState.newBadges || [],
