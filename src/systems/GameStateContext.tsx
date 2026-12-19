@@ -16,8 +16,10 @@ import {
   loadProfiles,
   addProfile,
   getActiveProfileId,
+  getActiveProfileSlot,
   setActiveProfileId,
   MAX_PROFILES,
+  PROFILE_STORAGE_KEYS,
 } from './storage';
 import { authService } from './authService';
 import { cloudSyncService, scheduleCloudSync } from './cloudSync';
@@ -78,6 +80,24 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
     if (authService.isAuthenticated()) {
       cloudSyncService.syncFromCloud();
     }
+  }, []);
+
+  // Another tab saved progress or switched profile: show what it stored.
+  // Read the profile slots directly instead of loadProgress(): that tab's
+  // writes arrive one key at a time, and loadProgress() could copy a
+  // half-updated legacy mirror over the fresh slot data.
+  useEffect(() => {
+    const watched = new Set<string>(PROFILE_STORAGE_KEYS);
+    const handleStorage = (event: StorageEvent): void => {
+      if (event.key !== null && !watched.has(event.key)) return;
+      const slot = getActiveProfileSlot();
+      setProgressState(slot.progress);
+      setProfileState(slot.profile);
+      setProfiles(loadProfiles());
+      setActiveProfileState(slot.id);
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   const refreshActiveState = useCallback((): void => {
