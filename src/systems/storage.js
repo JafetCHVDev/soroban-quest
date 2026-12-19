@@ -622,6 +622,16 @@ export function resetProgress() {
   );
   saveProfiles(profiles);
   localStorage.removeItem(PROGRESS_KEY);
+
+  try {
+    const replayPrefix = `soroban_quest_replays_${activeProfileId}_`;
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(replayPrefix))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {
+    /* ignore storage cleanup errors */
+  }
+
   return defaultState;
 }
 

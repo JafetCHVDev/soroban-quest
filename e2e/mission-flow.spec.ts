@@ -498,4 +498,91 @@ test.describe('Mission Gameplay Flow — Complete Tests', () => {
     await waitForTestResults(page);
     await expect(page.locator('.terminal-line').first()).toBeVisible();
   });
+
+  // ═══════════════════════════════════════════════════════════════════════════════
+  // SCENARIO 14: Code Replay End-to-End Flow
+  // ═══════════════════════════════════════════════════════════════════════════════
+  test('Scenario 14: Should record session events, show replay in victory modal, and play back passing code', async ({ page }) => {
+    await page.goto('/#/mission/hello-soroban');
+    await page.waitForLoadState('networkidle');
+    await waitForMonaco(page);
+
+    // 1. Use a hint
+    const hintBtn = page.locator('button[aria-label="Unlock contextual hint description asset"]').first();
+    await hintBtn.click();
+
+    // 2. Edit with incorrect code and run tests
+    await fillMonacoEditor(page, INCORRECT_SOLUTION);
+    const runTestsBtn = page.locator('button:has-text("Run Tests")').first();
+    await runTestsBtn.click();
+    await waitForTestResults(page);
+    await expect(page.locator('.terminal-line.fail').first()).toBeVisible({ timeout: 10000 });
+    await expect(runTestsBtn).toBeEnabled({ timeout: 15000 });
+
+    // 3. Reset code back to template
+    const resetBtn = page.locator('button[aria-label="Reset working environment code to template state"]').first();
+    await resetBtn.click();
+    await page.waitForTimeout(200);
+
+    // 4. Enter passing solution and complete mission
+    await fillMonacoEditor(page, CORRECT_SOLUTION);
+    await runTestsBtn.click();
+    await waitForTestResults(page);
+    await expect(page.locator('.terminal-line.pass').first()).toBeVisible({ timeout: 10000 });
+
+    // 5. Victory modal appears with Watch Session Replay button right away
+    const victoryModal = page.locator('#victory-modal-heading');
+    await expect(victoryModal).toBeVisible({ timeout: 15000 });
+
+    const watchReplayBtn = page.locator('button:has-text("Watch Session Replay")');
+    await expect(watchReplayBtn).toBeVisible({ timeout: 5000 });
+    await watchReplayBtn.click();
+
+    // 6. CodeReplayPlayer opens and shows recorded events in order
+    await expect(page.locator('text=Code Replay - Mission hello-soroban')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('.monaco-editor').first()).toBeVisible({ timeout: 20000 });
+
+    const timelineButtons = page.locator('[role="button"][aria-label*=" at "]');
+    const eventLabels = await timelineButtons.evaluateAll((els) =>
+      els.map((el) => el.getAttribute('aria-label') || '')
+    );
+
+    const hintIdx = eventLabels.findIndex((l) => l.startsWith('Viewed Hint'));
+    const firstRunIdx = eventLabels.findIndex((l) => l.startsWith('Run Tests'));
+    const resetIdx = eventLabels.findIndex((l) => l.startsWith('Reset Code'));
+    const lastRunIdx = eventLabels.map((l) => l.startsWith('Run Tests')).lastIndexOf(true);
+
+    expect(hintIdx).toBeGreaterThan(0);
+    expect(firstRunIdx).toBeGreaterThan(hintIdx);
+    expect(resetIdx).toBeGreaterThan(firstRunIdx);
+    expect(lastRunIdx).toBeGreaterThan(resetIdx);
+
+    // 7. Jump to final event and verify replay displays the exact passing code
+    await timelineButtons.last().click();
+    await expect(page.locator('text=✓ Replay Complete')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.monaco-editor').first()).toContainText('symbol_short!("Hello")');
+
+    // 8. Verify per-profile replay stored in localStorage under 500KB
+    const storedReplay = await page.evaluate(() => {
+      return localStorage.getItem('soroban_quest_replays_player-1_hello-soroban');
+    });
+    expect(storedReplay).not.toBeNull();
+    expect(Buffer.byteLength(storedReplay!, 'utf8')).toBeLessThanOrEqual(500 * 1024);
+
+    // 9. Close replay and verify leaving another mission mid-session does not save an incomplete replay
+    await page.locator('button[aria-label="Close replay"]').click();
+    await expect(page.locator('.mission-detail')).toBeVisible({ timeout: 10000 });
+
+    await page.goto('/#/mission/greetings-protocol');
+    await page.waitForLoadState('networkidle');
+    await waitForMonaco(page);
+    await fillMonacoEditor(page, INCORRECT_SOLUTION);
+    await page.goto('/#/missions');
+    await page.waitForLoadState('networkidle');
+
+    const incompleteReplay = await page.evaluate(() => {
+      return localStorage.getItem('soroban_quest_replays_player-1_greetings-protocol');
+    });
+    expect(incompleteReplay).toBeNull();
+  });
 });

@@ -40,6 +40,8 @@ export interface UseMissionCompileRunnerOptions {
   setActiveTab: (_tab: string) => void;
   setMarkers: SetEditorMarkers;
   onVictory: (_victory: VictoryData) => void;
+  onRunTests?: () => void;
+  onMissionPassed?: (_passingCode: string) => void;
 }
 
 export interface UseMissionCompileRunnerReturn {
@@ -62,6 +64,8 @@ export function useMissionCompileRunner({
   setActiveTab,
   setMarkers,
   onVictory,
+  onRunTests,
+  onMissionPassed,
 }: UseMissionCompileRunnerOptions): UseMissionCompileRunnerReturn {
   const [testResults, setTestResults] = useState<TerminalLine[]>([]);
   const [isRunning, setIsRunning] = useState(false);
@@ -92,6 +96,7 @@ export function useMissionCompileRunner({
     setIsRunning(true);
     setTestResults([]);
     setActiveTab("tests");
+    onRunTests?.();
 
     let state = loadProgress();
     state = missionId ? recordAttempt(state, missionId) : state;
@@ -127,6 +132,7 @@ export function useMissionCompileRunner({
 
       if (!newState.alreadyCompleted) {
         saveProgress(newState);
+        onMissionPassed?.(code);
         onVictory({
           xp: xpEarned,
           gold: goldEarned,
@@ -135,6 +141,7 @@ export function useMissionCompileRunner({
           newBadges: newState.newBadges || [],
         });
       } else {
+        onMissionPassed?.(code);
         addResult({
           phase: "info",
           message: t("missionDetail.terminal.alreadyCompleted"),
@@ -147,7 +154,7 @@ export function useMissionCompileRunner({
     }
 
     setIsRunning(false);
-  }, [code, mission, missionId, language, isRunning, showToast, t, setActiveTab, onVictory]);
+  }, [code, mission, missionId, language, isRunning, showToast, t, setActiveTab, onVictory, onRunTests, onMissionPassed]);
 
   const handleCompileAndRun = useCallback(async () => {
     if (isCompiling || isRunning || !mission) return;
