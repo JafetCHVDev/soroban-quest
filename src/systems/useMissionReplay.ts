@@ -15,20 +15,26 @@ export interface UseMissionReplayReturn {
   handleCloseReplay: () => void;
 }
 
-export function useMissionReplay(missionId: string | undefined): UseMissionReplayReturn {
+export function useMissionReplay(
+  missionId: string | undefined,
+  profileId?: string,
+  replayRevision = 0
+): UseMissionReplayReturn {
   const [showReplay, setShowReplay] = useState(false);
   const [replayData, setReplayData] = useState<RecordingData | null>(null);
 
-  const hasReplay = Boolean(missionId && CodeRecorder.hasRecording(missionId));
+  const hasReplay =
+    replayRevision >= 0 &&
+    Boolean(missionId && CodeRecorder.hasRecording(missionId, profileId));
 
   const handleWatchReplay = useCallback((): void => {
     if (!missionId) return;
-    const recording = CodeRecorder.loadRecording(missionId);
+    const recording = CodeRecorder.loadRecording(missionId, profileId);
     if (recording) {
       setReplayData(recording);
       setShowReplay(true);
     }
-  }, [missionId]);
+  }, [missionId, profileId]);
 
   const handleCloseReplay = useCallback((): void => {
     setShowReplay(false);

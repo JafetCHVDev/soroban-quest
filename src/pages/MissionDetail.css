@@ -8,7 +8,8 @@
   height: calc(100vh - 100px); /* Leave room for header / shortcut legends */
   background-color: var(--bg-primary, #0f172a);
   color: var(--text-primary, #f8fafc);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* Shortcut Indicator Bar */
@@ -40,6 +41,10 @@
   grid-column: span 2;
   height: 250px;
   border-top: 1px solid var(--border-subtle, #1e293b);
+}
+
+.mission-replay-panel {
+  grid-column: span 2;
 }
 
 /* Toolbar & Tabs */

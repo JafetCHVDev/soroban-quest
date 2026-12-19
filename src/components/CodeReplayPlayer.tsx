@@ -3,13 +3,8 @@ import type { editor as MonacoEditor } from 'monaco-editor';
 import type { RecordedEvent, RecordingData } from '../systems/codeRecorder';
 import LazyMonacoEditor from './LazyMonacoEditor';
 
-/* eslint-disable react-hooks/set-state-in-effect */
-
 const PLAYBACK_SPEEDS = [1, 2, 4];
 
-/**
- * Replay event structure
- */
 /**
  * CodeReplayPlayer component props
  */
@@ -45,8 +40,22 @@ function formatTime(ms: number): string {
   return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
 }
 
-function getRecordedCode(event: RecordedEvent | undefined): string {
-  return typeof event?.content === 'string' ? event.content : '';
+function resolveCodeAtEventIndex(events: RecordedEvent[], targetIndex: number): string {
+  let code = typeof events[0]?.content === 'string' ? events[0].content : '';
+  const limit = Math.min(targetIndex, events.length - 1);
+  for (let i = 0; i <= limit; i++) {
+    const event = events[i];
+    if (event.type === 'edit' && typeof event.content === 'string') {
+      code = event.content;
+    } else if (
+      event.type === 'reset' &&
+      typeof event.content === 'string' &&
+      event.content !== ''
+    ) {
+      code = event.content;
+    }
+  }
+  return code;
 }
 
 /**
@@ -60,22 +69,14 @@ export default function CodeReplayPlayer({ missionId, recording, onClose }: Code
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentEventIndex, setCurrentEventIndex] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [currentCode, setCurrentCode] = useState('');
+  const [currentCode, setCurrentCode] = useState(() =>
+    recording ? resolveCodeAtEventIndex(recording.events, 0) : ''
+  );
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const duration = recording?.duration || 0;
+
+  const intervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
-  // Initialize - Multiple setState calls are batched by React and acceptable
-  /* eslint-disable-next-line react-hooks/set-state-in-effect */
-  useEffect(() => {
-    if (recording) {
-      setDuration(recording.duration || 0);
-      setCurrentCode(getRecordedCode(recording.events[0]));
-      setCurrentEventIndex(0);
-      setCurrentTime(0);
-    }
-  }, [recording]);
 
   // Handle editor mount
   const handleEditorDidMount = (editor: MonacoEditor.IStandaloneCodeEditor): void => {
@@ -86,79 +87,75 @@ export default function CodeReplayPlayer({ missionId, recording, onClose }: Code
 
   // Play/pause functionality
   const togglePlayPause = useCallback((): void => {
+    if (!recording || currentEventIndex >= recording.events.length - 1) return;
     setIsPlaying(prev => !prev);
-  }, []);
+  }, [recording, currentEventIndex]);
 
   // Step to next event
   const stepNext = useCallback((): void => {
-    if (currentEventIndex < recording.events.length - 1) {
+    if (recording && currentEventIndex < recording.events.length - 1) {
       const nextIndex = currentEventIndex + 1;
       const nextEvent = recording.events[nextIndex];
       
       setCurrentEventIndex(nextIndex);
       setCurrentTime(nextEvent.timestamp);
       
-      if (nextEvent.type === 'edit') {
-        setCurrentCode(getRecordedCode(nextEvent));
+      if (
+        (nextEvent.type === 'edit' && typeof nextEvent.content === 'string') ||
+        (nextEvent.type === 'reset' &&
+          typeof nextEvent.content === 'string' &&
+          nextEvent.content !== '')
+      ) {
+        setCurrentCode(nextEvent.content);
+      }
+
+      if (nextIndex >= recording.events.length - 1) {
+        setIsPlaying(false);
       }
     }
   }, [currentEventIndex, recording]);
 
   // Step to previous event
   const stepPrevious = useCallback((): void => {
-    if (currentEventIndex > 0) {
+    if (recording && currentEventIndex > 0) {
       const prevIndex = currentEventIndex - 1;
       const prevEvent = recording.events[prevIndex];
       
       setCurrentEventIndex(prevIndex);
       setCurrentTime(prevEvent.timestamp);
-      
-      // Find the last edit event before this timestamp
-      let lastEditCode = getRecordedCode(recording.events[0]);
-      for (let i = 0; i <= prevIndex; i++) {
-        if (recording.events[i].type === 'edit') {
-          lastEditCode = getRecordedCode(recording.events[i]);
-        }
-      }
-      setCurrentCode(lastEditCode);
+      setCurrentCode(resolveCodeAtEventIndex(recording.events, prevIndex));
     }
   }, [currentEventIndex, recording]);
 
   // Jump to specific time
   const jumpToTime = useCallback((targetTime: number): void => {
-    // Find the event at or before the target time
+    if (!recording) return;
     let targetIndex = 0;
-    let codeAtTime = getRecordedCode(recording.events[0]);
-    
     for (let i = 0; i < recording.events.length; i++) {
       if (recording.events[i].timestamp <= targetTime) {
         targetIndex = i;
-        if (recording.events[i].type === 'edit') {
-          codeAtTime = getRecordedCode(recording.events[i]);
-        }
       } else {
         break;
       }
     }
-    
+
     setCurrentEventIndex(targetIndex);
     setCurrentTime(targetTime);
-    setCurrentCode(codeAtTime);
+    setCurrentCode(resolveCodeAtEventIndex(recording.events, targetIndex));
+    if (targetIndex >= recording.events.length - 1) {
+      setIsPlaying(false);
+    }
   }, [recording]);
 
-  // Playback loop - setState is needed to stop playback at end
-  /* eslint-disable-next-line react-hooks/set-state-in-effect */
+  // Playback loop
   useEffect(() => {
-    if (isPlaying && currentEventIndex < recording.events.length - 1) {
+    if (isPlaying && recording && currentEventIndex < recording.events.length - 1) {
       const nextEvent = recording.events[currentEventIndex + 1];
-      const delay = (nextEvent.timestamp - currentTime) / playbackSpeed;
+      const delay = Math.max(0, (nextEvent.timestamp - currentTime) / playbackSpeed);
       
       intervalRef.current = setTimeout(() => {
         stepNext();
       }, delay);
-    } else if (isPlaying && currentEventIndex >= recording.events.length - 1) {
-      // Stop at the end
-      setIsPlaying(false);
     }
 
     return () => {
@@ -168,8 +165,6 @@ export default function CodeReplayPlayer({ missionId, recording, onClose }: Code
     };
   }, [isPlaying, currentEventIndex, currentTime, playbackSpeed, recording, stepNext]);
 
-  const isAtEnd = currentEventIndex >= recording.events.length - 1;
-
   if (!recording) {
     return (
       <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -177,6 +172,8 @@ export default function CodeReplayPlayer({ missionId, recording, onClose }: Code
       </div>
     );
   }
+
+  const isAtEnd = currentEventIndex >= recording.events.length - 1;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -385,16 +382,9 @@ export default function CodeReplayPlayer({ missionId, recording, onClose }: Code
             const handleSelect = (): void => {
               setCurrentEventIndex(index);
               setCurrentTime(event.timestamp);
-              if (event.type === 'edit') {
-                setCurrentCode(getRecordedCode(event));
-              } else {
-                let lastEditCode = getRecordedCode(recording.events[0]);
-                for (let i = 0; i <= index; i++) {
-                  if (recording.events[i].type === 'edit') {
-                    lastEditCode = getRecordedCode(recording.events[i]);
-                  }
-                }
-                setCurrentCode(lastEditCode);
+              setCurrentCode(resolveCodeAtEventIndex(recording.events, index));
+              if (index >= recording.events.length - 1) {
+                setIsPlaying(false);
               }
             };
 
@@ -446,12 +436,12 @@ export default function CodeReplayPlayer({ missionId, recording, onClose }: Code
                   {display.text}
                 </span>
                 {event.type === 'hint' &&
-                  typeof event.content === 'string' &&
-                  event.content.trim() &&
+                  event.content !== undefined &&
+                  event.content !== '' &&
                   Number.isFinite(Number(event.content)) && (
-                  <span style={{ color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
-                    #{Number(event.content) + 1}
-                  </span>
+                    <span style={{ color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
+                      #{Number(event.content) + 1}
+                    </span>
                 )}
               </div>
             );
