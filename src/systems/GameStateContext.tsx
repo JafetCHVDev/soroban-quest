@@ -17,8 +17,10 @@ import {
   loadProfiles,
   addProfile,
   getActiveProfileId,
+  getActiveProfileSlot,
   setActiveProfileId,
   MAX_PROFILES,
+  PROFILE_STORAGE_KEYS,
 } from './storage';
 import { authService } from './authService';
 import { cloudSyncService, scheduleCloudSync } from './cloudSync';
@@ -56,13 +58,6 @@ export interface GameStateContextValue {
  * Game state context
  */
 const GameStateContext = createContext<GameStateContextValue | null>(null);
-
-const STORAGE_SYNC_KEYS = new Set([
-  'soroban_quest_profiles',
-  'soroban_quest_progress',
-  'soroban_quest_profile',
-  'soroban_quest_active_profile',
-]);
 
 /**
  * GameStateProvider component manages global game state and persistence.
@@ -116,19 +111,27 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
     }
   }, [refreshActiveState]);
 
-  // Keep open tabs synchronized when localStorage changes in another tab.
+  // Another tab saved progress or switched profile: show what it stored.
+  // Read the profile slots directly instead of loadProgress(): that tab's
+  // writes arrive one key at a time, and loadProgress() could copy a
+  // half-updated legacy mirror over the fresh slot data.
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
 
+    const watched = new Set<string>(PROFILE_STORAGE_KEYS);
     const handleStorage = (event: StorageEvent): void => {
-      if (event.key === null || STORAGE_SYNC_KEYS.has(event.key)) {
-        refreshActiveState();
-      }
+      if (event.key !== null && !watched.has(event.key)) return;
+      const slot = getActiveProfileSlot();
+      progressRef.current = slot.progress;
+      profileRef.current = slot.profile;
+      setProgressState(slot.progress);
+      setProfileState(slot.profile);
+      setProfiles(loadProfiles());
+      setActiveProfileState(slot.id);
     };
-
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
-  }, [refreshActiveState]);
+  }, []);
 
   const updateProgress = useCallback((updater: ProgressUpdater): void => {
     const current = progressRef.current;

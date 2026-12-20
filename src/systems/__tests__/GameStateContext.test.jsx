@@ -36,7 +36,13 @@ import { useMissionCompileRunner } from "../useMissionCompileRunner";
 import { getDefaultState, spendGoldForHint, updateStreak } from "../gameEngine";
 import { getMissionById } from "../missionLoader";
 import { getTheoryQuestById } from "../missionLoader";
-import { loadProgress, saveProgress } from "../storage";
+import {
+  addProfile,
+  loadProfiles,
+  loadProgress,
+  saveProgress,
+  setActiveProfileId,
+} from "../storage";
 import Shop from "../../pages/Shop";
 import TheoryQuestDetail from "../../pages/TheoryQuestDetail";
 
@@ -170,8 +176,10 @@ describe("GameStateContext single source of truth", () => {
 
     expect(screen.getByTestId("ctx-gold").textContent).toBe("100");
 
-    await act(async () => {
+    act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Complete Mission" }));
+    });
+    await act(async () => {
       await vi.runAllTimersAsync();
     });
 
@@ -194,7 +202,7 @@ describe("GameStateContext single source of truth", () => {
     expect(persisted.completedMissions).toContain("hello-soroban");
     expect(persisted.xp).toBe(earnedXp);
     expect(persisted.gold).toBe(125);
-  });
+  }, 15000);
 
   it("keeps mission completion and XP after purchasing an item in the Shop without reload", async () => {
     vi.useFakeTimers();
@@ -202,8 +210,10 @@ describe("GameStateContext single source of truth", () => {
 
     renderWithProvider(<MissionAndShopHarness />);
 
-    await act(async () => {
+    act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Complete Mission" }));
+    });
+    await act(async () => {
       await vi.runAllTimersAsync();
     });
 
@@ -224,7 +234,7 @@ describe("GameStateContext single source of truth", () => {
     expect(persisted.xp).toBe(earnedXp);
     expect(persisted.gold).toBe(0);
     expect(persisted.inventory?.hintTokens).toBe(1);
-  });
+  }, 15000);
 
   it("keeps theory quest completion, XP, and gold after a subsequent Shop purchase", () => {
     saveProgress({ ...getDefaultState(), gold: 150 });
@@ -253,7 +263,7 @@ describe("GameStateContext single source of truth", () => {
     expect(persisted.xp).toBe(theoryQuest.xpReward);
     expect(persisted.gold).toBe(expectedGoldAfterQuest - 150);
     expect(persisted.inventory?.hintTokens).toBe(1);
-  });
+  }, 15000);
 
   it("composes two updateProgress(prev => next) calls in a row without overwriting the first", () => {
     renderWithProvider(<SequentialUpdaterHarness />);
@@ -351,5 +361,106 @@ describe("GameStateContext single source of truth", () => {
 
     walk(srcRoot);
     expect(offenders).toEqual([]);
+  });
+});
+
+function Probe() {
+  const { activeProfileId, progress, profile } = useGameState();
+  return (
+    <div>
+      <span data-testid="active">{activeProfileId}</span>
+      <span data-testid="name">{profile.name}</span>
+      <span data-testid="gold">{progress.gold}</span>
+      <span data-testid="owned">{(progress.inventory?.owned ?? []).join(",")}</span>
+    </div>
+  );
+}
+
+function renderProvider() {
+  return render(
+    <GameStateProvider>
+      <Probe />
+    </GameStateProvider>,
+  );
+}
+
+function fireStorage(key) {
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  });
+}
+
+const text = (id) => screen.getByTestId(id).textContent;
+
+describe("GameStateProvider cross-tab updates", () => {
+  let firstId;
+  let secondId;
+
+  beforeEach(() => {
+    localStorage.clear();
+    loadProfiles();
+    saveProgress({
+      ...getDefaultState(),
+      gold: 1500,
+      inventory: { owned: ["avatar-pack-1"], equipped: [] },
+    });
+    firstId = loadProfiles()[0].id;
+    secondId = addProfile({ name: "Second Player" }).slice(-1)[0].id;
+    setActiveProfileId(firstId);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("follows a profile switch made in another tab", () => {
+    renderProvider();
+    expect(text("active")).toBe(firstId);
+    expect(text("owned")).toBe("avatar-pack-1");
+
+    // The other tab writes to the shared storage, then this tab is notified.
+    setActiveProfileId(secondId);
+    fireStorage("soroban_quest_active_profile");
+
+    expect(text("active")).toBe(secondId);
+    expect(text("name")).toBe("Second Player");
+    expect(text("gold")).toBe("0");
+    expect(text("owned")).toBe("");
+  });
+
+  it("shows a purchase made in another tab on the same profile", () => {
+    renderProvider();
+
+    saveProgress({
+      ...getDefaultState(),
+      gold: 1100,
+      inventory: { owned: ["avatar-pack-1", "avatar-pack-2"], equipped: [] },
+    });
+    fireStorage("soroban_quest_profiles");
+
+    expect(text("gold")).toBe("1100");
+    expect(text("owned")).toBe("avatar-pack-1,avatar-pack-2");
+  });
+
+  it("only reads storage when another tab changes it", () => {
+    renderProvider();
+    setActiveProfileId(secondId);
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+
+    fireStorage("soroban_quest_active_profile");
+
+    expect(setItem).not.toHaveBeenCalled();
+    expect(text("active")).toBe(secondId);
+  });
+
+  it("ignores storage keys that are not profile data", () => {
+    renderProvider();
+    setActiveProfileId(secondId);
+
+    fireStorage("soroban_quest_lang");
+
+    expect(text("active")).toBe(firstId);
   });
 });

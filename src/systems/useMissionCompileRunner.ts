@@ -132,7 +132,8 @@ export function useMissionCompileRunner({
       const resolvedCompletion = completion as MissionCompletionResult | null;
       if (resolvedCompletion && !resolvedCompletion.newState.alreadyCompleted) {
         onVictory({
-          xp: mission.xpReward + resolvedCompletion.bonusXp,
+          xp: resolvedCompletion.xpEarned,
+          gold: resolvedCompletion.goldEarned,
           leveledUp: Boolean(resolvedCompletion.newState.leveledUp),
           newLevel: resolvedCompletion.newState.level,
           newBadges: resolvedCompletion.newState.newBadges || [],

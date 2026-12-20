@@ -59,7 +59,7 @@ export default function MissionVictoryModal({
             +{victoryData.xp} XP
           </span>
           <span style={{ color: "var(--gold)", fontSize: "1.5rem", fontWeight: 700, textShadow: "0 0 20px rgba(245, 158, 11, 0.5)" }}>
-            +{Math.floor(victoryData.xp * 0.5)} Gold
+            +{victoryData.gold ?? Math.floor(victoryData.xp * 0.5)} Gold
           </span>
         </div>
 

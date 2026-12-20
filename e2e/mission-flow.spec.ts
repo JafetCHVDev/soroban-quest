@@ -498,4 +498,92 @@ test.describe('Mission Gameplay Flow — Complete Tests', () => {
     await waitForTestResults(page);
     await expect(page.locator('.terminal-line').first()).toBeVisible();
   });
+
+  test('Scenario 14: Should keep mission completion, XP, and spent gold across Shop purchase and reload', async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('sorobanQuest_onboarding_done', '1');
+      const today = new Date().toISOString().split('T')[0];
+      localStorage.setItem(
+        'soroban_quest_progress',
+        JSON.stringify({
+          xp: 0,
+          level: 1,
+          gold: 100,
+          streak: 1,
+          lastLogin: today,
+          completedMissions: [],
+          badges: [],
+          dailyChallengeCompletedDates: [],
+          inventory: { owned: [], equipped: [], hintTokens: 0 },
+        }),
+      );
+    });
+
+    await page.goto('/#/mission/hello-soroban');
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+
+    const navbarGold = page.locator('.navbar-stats .navbar-gold');
+    await expect(navbarGold).toContainText('100');
+
+    await waitForMonaco(page);
+    await fillMonacoEditor(page, HELLO_SOROBAN_SOLUTION);
+
+    const runTestsBtn = page.locator('button:has-text("Run Tests")').first();
+    await runTestsBtn.click({ force: true });
+
+    await waitForTestResults(page);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 25000 });
+
+    // Navbar updates right after completing the mission without reloading (100 + 50 = 150)
+    await expect(navbarGold).toContainText('150');
+
+    // Navigate via victory modal to Mission Map without reloading
+    await dialog.getByRole('button', { name: 'Mission Map' }).click();
+    await expect(page).toHaveURL(/#\/missions/);
+    await expect(
+      page.locator('.mission-progress-legend .mission-progress-subtitle').last(),
+    ).toHaveText(/^1\/\d+ missions$/);
+
+    // Navigate via SPA link to Shop and spend 150 gold on a Hint Token without reloading
+    await page.locator('.navbar-links a[href="#/shop"]').click();
+    await expect(page).toHaveURL(/#\/shop/);
+    await expect(page.locator('.balance-amount')).toHaveText('150');
+
+    const buyHintTokenBtn = page.getByRole('button', {
+      name: /Purchase Hint Token for 150 Gold/i,
+    });
+    await buyHintTokenBtn.click();
+
+    await expect(page.locator('.balance-amount')).toHaveText('0');
+    await expect(page.getByTestId('shop-hint-tokens')).toContainText('1');
+    await expect(navbarGold).toContainText('0');
+
+    // Navigate via SPA link to Profile without reloading and confirm mission + XP updated
+    await page.locator('.navbar-links a[href="#/profile"]').click();
+    await expect(page).toHaveURL(/#\/profile/);
+    const profileStats = page.getByRole('region', { name: 'Adventurer stats dashboard' });
+    await expect(profileStats.locator('.card').first()).toContainText('1');
+    await expect(page.locator('.xp-bar-label')).toContainText(/Total:\s*1\d{2}\s*XP/i);
+
+    // Reload and verify completed mission, XP, 0 gold, and purchased Hint Token all persisted
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+
+    await expect(navbarGold).toContainText('0');
+    await expect(
+      page.getByRole('region', { name: 'Adventurer stats dashboard' }).locator('.card').first(),
+    ).toContainText('1');
+
+    const persisted = await getMissionProgressFromStorage(page);
+    expect(persisted.completedMissions).toContain('hello-soroban');
+    expect(persisted.xp).toBeGreaterThanOrEqual(100);
+    expect(persisted.gold).toBe(0);
+    expect(persisted.inventory?.hintTokens).toBe(1);
+  });
 });
