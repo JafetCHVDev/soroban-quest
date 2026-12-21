@@ -15,6 +15,14 @@ const PROFILES_KEY = "soroban_quest_profiles";
 const ACTIVE_PROFILE_KEY = "soroban_quest_active_profile";
 export const MAX_PROFILES = 5;
 
+/** Keys that hold profiles and progress (watched for changes from other tabs). */
+export const PROFILE_STORAGE_KEYS = Object.freeze([
+  PROGRESS_KEY,
+  PROFILE_KEY,
+  PROFILES_KEY,
+  ACTIVE_PROFILE_KEY,
+]);
+
 /**
  * Normalise the persisted inventory.
  *
@@ -276,6 +284,36 @@ export function getActiveProfileId() {
 }
 
 export function setActiveProfileId(profileId) {
+  // The legacy keys mirror the active profile, and loadProgress() copies them
+  // into the active slot when they differ. Point them at the new profile
+  // before publishing its id, or the previous profile's progress (gold, XP,
+  // inventory) would be written over the profile we switch to.
+  let slot = null;
+  try {
+    const profiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || "[]");
+    const index = Array.isArray(profiles)
+      ? profiles.findIndex((entry) => entry?.id === profileId)
+      : -1;
+    if (index !== -1) slot = sanitizeProfileSlot(profiles[index], index);
+  } catch {
+    /* unreadable profiles: loadProfiles() falls back on its own */
+  }
+
+  if (slot) {
+    try {
+      mirrorActiveProfileLegacy(slot);
+    } catch {
+      // A half-written mirror would still hold the previous profile: drop it
+      // so nothing stale is synced into the profile we switch to.
+      try {
+        localStorage.removeItem(PROGRESS_KEY);
+        localStorage.removeItem(PROFILE_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+    }
+  }
+
   localStorage.setItem(ACTIVE_PROFILE_KEY, profileId);
 }
 

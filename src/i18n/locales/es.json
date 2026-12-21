@@ -217,13 +217,19 @@
     "aria": {
       "selectAvatar": "Seleccionar avatar {{avatar}}",
       "completedListing": "Lista de misiones completadas",
-      "completedEntry": "{{title}}, ganaste {{xp}} XP"
+      "completedEntry": "{{title}}, ganaste {{xp}} XP",
+      "lockedAvatar": "Avatar {{avatar}}, bloqueado. Compra {{pack}} en la Tienda para desbloquearlo"
     },
     "editPanel": {
       "title": "Editar perfil",
       "nameLabel": "Nombre del aventurero",
       "avatarLegend": "Elige un avatar",
-      "namePlaceholder": "Ingresa tu nombre"
+      "namePlaceholder": "Ingresa tu nombre",
+      "freeAvatars": "Avatares gratis",
+      "lockedPackHint": "Compra {{pack}} en la Tienda para desbloquear estos avatares"
+    },
+    "inventory": {
+      "avatarPackOwned": "Sus avatares están desbloqueados. Elige uno en Editar perfil."
     },
     "selector": {
       "title": "Perfil activo",

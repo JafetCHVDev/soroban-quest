@@ -217,13 +217,19 @@
     "aria": {
       "selectAvatar": "Select avatar {{avatar}}",
       "completedListing": "Completed missions list",
-      "completedEntry": "{{title}}, earned {{xp}} XP"
+      "completedEntry": "{{title}}, earned {{xp}} XP",
+      "lockedAvatar": "Avatar {{avatar}}, locked. Buy {{pack}} in the Shop to unlock it"
     },
     "editPanel": {
       "title": "Edit Profile",
       "nameLabel": "Adventurer name",
       "avatarLegend": "Choose an avatar",
-      "namePlaceholder": "Enter name"
+      "namePlaceholder": "Enter name",
+      "freeAvatars": "Free avatars",
+      "lockedPackHint": "Buy {{pack}} in the Shop to unlock these avatars"
+    },
+    "inventory": {
+      "avatarPackOwned": "Its avatars are unlocked. Pick one in Edit Profile."
     },
     "selector": {
       "title": "Active Profile",
