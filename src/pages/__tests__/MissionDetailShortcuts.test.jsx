@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { missions } from '../../data/missions';
 import MissionDetail from '../MissionDetail';
+import { dispatchShortcutAction } from '../../systems/shortcutActions';
+import { useKeyboardShortcuts } from '../../systems/useKeyboardShortcuts';
 
 vi.mock('../../components/LazyMonacoEditor', () => ({
   default: ({ value }) => <pre data-testid="editor">{value}</pre>,
@@ -34,12 +36,22 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname}</div>;
 }
 
+function ShortcutHarness() {
+  useKeyboardShortcuts({
+    isOpen: false,
+    setIsOpen: () => {},
+    onAction: dispatchShortcutAction,
+  });
+  return null;
+}
+
 function renderMissionNow(missionId) {
   render(
     <MemoryRouter initialEntries={[`/mission/${missionId}`]}>
       <Routes>
         <Route path="/mission/:missionId" element={<MissionDetail />} />
       </Routes>
+      <ShortcutHarness />
       <LocationProbe />
     </MemoryRouter>,
   );

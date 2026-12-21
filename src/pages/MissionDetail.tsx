@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 import Editor from "../components/LazyMonacoEditor";
@@ -58,6 +58,7 @@ export default function MissionDetail() {
 
   // --------------------------- States ---------------------------
   const [loading, setLoading] = useState(true);
+  const missionLoadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [code, setCode] = useState("");
   const [hintIndex, setHintIndex] = useState(-1);
   const [activeTab, setActiveTab] = useState("story");
@@ -133,9 +134,15 @@ export default function MissionDetail() {
           `Started mission: ${mission.title}`,
         );
       }, 1500);
+      missionLoadTimer.current = timer;
       // Cancel on mission change (e.g. N/P pressed during loading) so the
       // previous mission's template never lands in the new mission's editor.
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        if (missionLoadTimer.current === timer) {
+          missionLoadTimer.current = null;
+        }
+      };
     }
     setLoading(false);
     return undefined;
@@ -148,7 +155,13 @@ export default function MissionDetail() {
   }, [nextMissionItem, navigate]);
 
   const handlePreviousMission = useCallback(() => {
-    if (previousMissionItem) navigate(`/mission/${previousMissionItem.id}`);
+    if (previousMissionItem) {
+      if (missionLoadTimer.current !== null) {
+        clearTimeout(missionLoadTimer.current);
+        missionLoadTimer.current = null;
+      }
+      navigate(`/mission/${previousMissionItem.id}`);
+    }
   }, [previousMissionItem, navigate]);
 
   const handleHint = (): void => {
