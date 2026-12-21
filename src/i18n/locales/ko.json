@@ -212,13 +212,19 @@
     "aria": {
       "selectAvatar": "아바타 {{avatar}} 선택",
       "completedListing": "완료한 미션 목록",
-      "completedEntry": "{{title}}, {{xp}} XP 획득"
+      "completedEntry": "{{title}}, {{xp}} XP 획득",
+      "lockedAvatar": "아바타 {{avatar}} 잠김. 상점에서 {{pack}}을 구매하여 잠금 해제하세요"
     },
     "editPanel": {
       "title": "프로필 편집",
       "nameLabel": "모험가 이름",
       "avatarLegend": "아바타 선택",
-      "namePlaceholder": "이름 입력"
+      "namePlaceholder": "이름 입력",
+      "freeAvatars": "무료 아바타",
+      "lockedPackHint": "상점에서 {{pack}}을 구매하면 이 아바타들을 잠금 해제할 수 있습니다"
+    },
+    "inventory": {
+      "avatarPackOwned": "아바타가 잠금 해제되었습니다. 프로필 편집에서 하나를 선택하세요."
     },
     "selector": {
       "title": "활성 프로필",
