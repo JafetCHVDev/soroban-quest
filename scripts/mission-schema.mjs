@@ -80,6 +80,10 @@ function validateCheck(check, path, errors) {
     }
   }
 
+  if (check.type === 'contains_pattern' && check.function !== undefined && !isNonEmptyString(check.function)) {
+    addError(errors, `${path}.function`, 'must be a non-empty string when provided');
+  }
+
   if (check.type === 'storage_operation' && !STORAGE_OPERATIONS.includes(check.operation)) {
     addError(errors, `${path}.operation`, `must be one of: ${STORAGE_OPERATIONS.join(', ')}`);
   }
