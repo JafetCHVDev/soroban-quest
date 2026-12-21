@@ -189,7 +189,7 @@ export default function Navbar({ onOpenShortcuts }: NavbarProps): ReactElement {
             onClick={onOpenShortcuts}
             className="btn-ghost"
             style={{ padding: '0.5rem', borderRadius: '50%', cursor: 'pointer', fontSize: '1rem' }}
-            title="Keyboard Shortcuts (? or Ctrl+K)"
+            title="Keyboard Shortcuts (? or Ctrl/Cmd + ?)"
             aria-label="Keyboard Shortcuts"
           >
             ⌨️

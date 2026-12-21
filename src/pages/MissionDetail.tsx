@@ -260,7 +260,11 @@ export default function MissionDetail() {
   const workspaceReady = !loading && Boolean(mission) && !showReplay;
   useShortcutActions({
     "run-tests": workspaceReady ? handleRunTests : undefined,
-    "reset-template": workspaceReady && !isRunning ? handleReset : undefined,
+    "reset-template": workspaceReady
+      ? isRunning
+        ? (): void => {}
+        : handleReset
+      : undefined,
     "show-solution": workspaceReady ? handleShowSolution : undefined,
     "show-hint": workspaceReady && !noMoreHints ? handleHint : undefined,
     "next-mission": mission ? handleNextMission : undefined,

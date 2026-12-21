@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import KeyboardShortcuts from '../../components/KeyboardShortcuts';
 import { LanguageProvider } from '../../i18n';
 import { dispatchShortcutAction, useShortcutActions } from '../shortcutActions';
+import { useKeyboardShortcuts } from '../useKeyboardShortcuts';
 import en from '../../i18n/locales/en.json';
 import es from '../../i18n/locales/es.json';
 import fr from '../../i18n/locales/fr.json';
@@ -37,6 +38,30 @@ describe('shortcut actions', () => {
     unmount();
     expect(dispatchShortcutAction(action)).toBe(false);
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks the browser reload when the reset handler is a no-op', () => {
+    const noop = vi.fn();
+    renderHook(() => useShortcutActions({ 'reset-template': noop }));
+    renderHook(() =>
+      useKeyboardShortcuts({
+        isOpen: false,
+        setIsOpen: vi.fn(),
+        onAction: dispatchShortcutAction,
+      }),
+    );
+
+    const event = new KeyboardEvent('keydown', {
+      key: 'R',
+      ctrlKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(noop).toHaveBeenCalledTimes(1);
   });
 
   it('lists R, N and P in the window', () => {
