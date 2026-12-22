@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '../../i18n';
@@ -32,11 +33,12 @@ const savedDraft = (missionId, profileId = 'player-1') =>
 
 let controls;
 function Controls() {
-  controls = {
-    navigate: useNavigate(),
-    setLanguage: useTranslation().setLanguage,
-    ...useGameState(),
-  };
+  const navigate = useNavigate();
+  const { setLanguage } = useTranslation();
+  const gameState = useGameState();
+  useEffect(() => {
+    controls = { navigate, setLanguage, ...gameState };
+  }, [navigate, setLanguage, gameState]);
   return null;
 }
 
