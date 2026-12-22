@@ -6,7 +6,8 @@ test.describe('Streak System', () => {
     await clearLocalStorageBeforePageLoad(page);
     await page.goto('/#/journal');
     await page.waitForLoadState('networkidle');
-    await expect(page.locator('.summary-stat').nth(4).locator('.summary-stat-value')).toHaveText('0');
+    // App.tsx calls updateStreak on mount, which initialises streak to 1 on first visit.
+    await expect(page.locator('.summary-stat').nth(4).locator('.summary-stat-value')).toHaveText('1');
   });
 
   test('streak is displayed in journal when set via localStorage', async ({ page }) => {

@@ -1,9 +1,8 @@
 /* ==========================================
    Mission completion: awards a completed mission and the
-   daily-challenge bonus on top of the saved progress
+   daily-challenge bonus on top of the given progress state
    ========================================== */
 
-import { loadProgress } from "./storage";
 import { completeMission, getLevelFromXP } from "./gameEngine";
 import { getAllMissions } from "./missionLoader";
 import {
@@ -30,38 +29,36 @@ export interface MissionCompletionResult {
 }
 
 /**
- * Applies a mission completion to the saved progress and, when the mission is
- * today's daily challenge and the bonus has not been claimed yet, adds the
- * daily bonus XP. A repeat completion comes back flagged `alreadyCompleted`
- * with no bonus. The caller decides whether to persist the returned state.
+ * Applies a mission completion to the provided progress state and, when the
+ * mission is today's daily challenge and the bonus has not been claimed yet,
+ * adds the daily bonus XP. A repeat completion comes back flagged
+ * `alreadyCompleted` with no bonus. Pure transformation: does not read or
+ * persist storage directly.
  */
 export function completeMissionWithDailyBonus(
+  state: GameState,
   missionId: string | undefined,
   xpReward: number,
   language: Language,
 ): MissionCompletionResult {
-  const state = loadProgress();
   const completedState: CompletedMissionState = missionId
     ? completeMission(state, missionId, xpReward)
-    : state;
+    : { ...state };
   // A repeat completion awards nothing, so there is no daily bonus to add.
   if (completedState.alreadyCompleted) {
     return { newState: completedState, bonusXp: 0, xpEarned: 0, goldEarned: 0 };
   }
 
-  // Re-load state immediately before awarding bonus to reduce race window
-  const currentState = loadProgress();
-
   const today = getTodayDateString();
   const dailyChallengeMission = getDailyChallengeMission(getAllMissions(language));
   const isDaily = missionId === dailyChallengeMission.id;
   const isAlreadyCompletedToday = isDailyChallengeCompleted(
-    currentState.dailyChallengeCompletedDates || [],
+    state.dailyChallengeCompletedDates || [],
     new Date(),
   );
 
   let bonusXp = 0;
-  let newCompletedDates = currentState.dailyChallengeCompletedDates || [];
+  let newCompletedDates = state.dailyChallengeCompletedDates || [];
 
   if (isDaily && !isAlreadyCompletedToday) {
     bonusXp = DAILY_CHALLENGE_BONUS_XP;

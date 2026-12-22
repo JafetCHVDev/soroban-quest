@@ -92,26 +92,50 @@ export default function Shop() {
     : SHOP_ITEMS.filter(item => item.category === selectedCategory);
 
   const handlePurchase = (item: ShopItem): void => {
-    if (!item.stackable && ownedItems.includes(item.id)) {
+    const outcomeRef = { value: 'purchased' as 'alreadyOwned' | 'insufficientFunds' | 'purchased' };
+
+    updateProgress((prev) => {
+      const prevOwned = prev.inventory?.owned || [];
+      if (!item.stackable && prevOwned.includes(item.id)) {
+        outcomeRef.value = 'alreadyOwned';
+        return prev;
+      }
+
+      const currentGold = prev.gold || 0;
+      if (currentGold < item.price) {
+        outcomeRef.value = 'insufficientFunds';
+        return prev;
+      }
+
+      let newProgress = spendGold(prev, item.price);
+      if (!newProgress.inventory) {
+        newProgress.inventory = { owned: [], equipped: [], hintTokens: 0 };
+      }
+
+      newProgress = item.stackable
+        ? purchaseHintTokens(newProgress, 1)
+        : {
+            ...newProgress,
+            inventory: { ...newProgress.inventory, owned: [...prevOwned, item.id] },
+          };
+      return newProgress;
+    });
+
+    if (outcomeRef.value === 'alreadyOwned') {
       showToast(t('shop.alreadyPurchased'), 'error');
       return;
     }
 
-    const currentGold = progress.gold || 0;
-    if (currentGold < item.price) {
+    if (outcomeRef.value === 'insufficientFunds') {
       showToast(t('shop.insufficientFunds'), 'error');
       return;
     }
 
-    let newProgress = spendGold(progress, item.price);
-    // Initialize inventory if undefined (should be covered by migration but for new profiles)
-    if (!newProgress.inventory) newProgress.inventory = { owned: [], equipped: [], hintTokens: 0 };
-
-    newProgress = item.stackable
-      ? purchaseHintTokens(newProgress, 1)
-      : { ...newProgress, inventory: { ...newProgress.inventory, owned: [...ownedItems, item.id] } };
-    logActivity(ACTIVITY_TYPES.SHOP_PURCHASE, { itemId: item.id, price: item.price }, `Purchased ${item.name} for ${item.price} gold`);
-    updateProgress(newProgress);
+    logActivity(
+      ACTIVITY_TYPES.SHOP_PURCHASE,
+      { itemId: item.id, price: item.price },
+      `Purchased ${item.name} for ${item.price} gold`,
+    );
     showToast(t('shop.purchaseSuccess', { item: t(`shop.items.${item.name}`) }), 'success');
   };
 

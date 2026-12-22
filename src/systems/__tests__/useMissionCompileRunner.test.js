@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 
@@ -22,6 +23,8 @@ vi.mock("../soundManager", () => ({
 }));
 
 import { useMissionCompileRunner } from "../useMissionCompileRunner";
+import { GameStateProvider } from "../GameStateContext";
+import { LanguageProvider } from "../../i18n";
 import { getAllMissions, getMissionById } from "../missionLoader";
 import { getDailyChallengeMission } from "../dailyChallenge";
 import { DAILY_CHALLENGE_BONUS_XP } from "../missionCompletion";
@@ -30,6 +33,14 @@ import { getDefaultState } from "../gameEngine";
 
 const mission = getMissionById("hello-soroban", "en");
 const t = (key, vars) => (vars ? `${key} ${JSON.stringify(vars)}` : key);
+
+function wrapper({ children }) {
+  return React.createElement(
+    LanguageProvider,
+    null,
+    React.createElement(GameStateProvider, null, children),
+  );
+}
 
 function render(code) {
   const options = {
@@ -43,7 +54,7 @@ function render(code) {
     setMarkers: vi.fn(),
     onVictory: vi.fn(),
   };
-  const hook = renderHook(() => useMissionCompileRunner(options));
+  const hook = renderHook(() => useMissionCompileRunner(options), { wrapper });
   return { ...hook, options };
 }
 

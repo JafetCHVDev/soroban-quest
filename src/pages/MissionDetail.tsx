@@ -190,8 +190,16 @@ export default function MissionDetail() {
       return;
     }
 
-    const updated = spendGoldForHint(progress, missionId, nextHintIndex, HINT_GOLD_COST);
-    if (updated.insufficientGold) {
+    let hintResult: ReturnType<typeof spendGoldForHint> | null = null;
+    updateProgress((prev) => {
+      hintResult = spendGoldForHint(prev, missionId, nextHintIndex, HINT_GOLD_COST);
+      if (hintResult.insufficientGold || hintResult.hintAlreadyUnlocked) {
+        return prev;
+      }
+      return hintResult;
+    });
+
+    if (hintResult?.insufficientGold) {
       if (showToast) {
         showToast(
           t("missionDetail.toasts.hintInsufficientGold", { cost: HINT_GOLD_COST }),
@@ -201,8 +209,17 @@ export default function MissionDetail() {
       return;
     }
 
-    updateProgress(updated);
     setHintIndex(nextHintIndex);
+    if (hintResult?.hintAlreadyUnlocked) {
+      if (showToast) {
+        showToast(
+          t("missionDetail.toasts.hintUnlocked", { index: nextHintIndex + 1 }),
+          "info",
+        );
+      }
+      return;
+    }
+
     if (showToast) {
       showToast(
         t("missionDetail.toasts.hintGoldUnlocked", {
@@ -223,14 +240,21 @@ export default function MissionDetail() {
   const handleUseHintToken = (): void => {
     if (!mission?.hints || missionId === undefined || noMoreHints) return;
 
-    const updated = spendHintTokenForHint(progress, missionId, nextHintIndex);
-    if (updated.insufficientTokens) {
+    let tokenResult: ReturnType<typeof spendHintTokenForHint> | null = null;
+    updateProgress((prev) => {
+      tokenResult = spendHintTokenForHint(prev, missionId, nextHintIndex);
+      if (tokenResult.insufficientTokens || tokenResult.hintAlreadyUnlocked) {
+        return prev;
+      }
+      return tokenResult;
+    });
+
+    if (tokenResult?.insufficientTokens) {
       if (showToast) showToast(t("missionDetail.toasts.hintTokenMissing"), "error");
       return;
     }
 
-    if (!updated.hintAlreadyUnlocked) {
-      updateProgress(updated);
+    if (!tokenResult?.hintAlreadyUnlocked) {
       logActivity(
         ACTIVITY_TYPES.HINT_USED,
         { missionId, hintIndex: nextHintIndex, title: mission.title, hintToken: true },
@@ -241,7 +265,7 @@ export default function MissionDetail() {
 
     if (showToast) {
       showToast(
-        updated.hintAlreadyUnlocked
+        tokenResult?.hintAlreadyUnlocked
           ? t("missionDetail.toasts.hintUnlocked", { index: nextHintIndex + 1 })
           : t("missionDetail.toasts.hintTokenUnlocked", { index: nextHintIndex + 1 }),
         "success",
