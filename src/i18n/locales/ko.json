@@ -32,6 +32,7 @@
     "sections": {
       "navigation": "이동",
       "editor": "코드 편집기",
+      "mission": "미션 페이지(편집기 외부)",
       "general": "일반"
     },
     "nav": {
@@ -45,8 +46,12 @@
       "runTests": "코드 / 테스트 실행",
       "resetTemplate": "템플릿 초기화",
       "showSolution": "정답 보기",
-      "toggleHints": "힌트 표시/숨기기",
+      "showHint": "다음 힌 보기",
       "toggleTheme": "편집기 테마 전환"
+    },
+    "mission": {
+      "next": "다음 미션",
+      "previous": "이전 미션"
     },
     "general": {
       "openModal": "단축키 창 열기",
