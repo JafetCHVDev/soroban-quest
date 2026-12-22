@@ -1,21 +1,20 @@
-import React, { useMemo, useState, useEffect, ReactElement } from 'react';
+import React, { useMemo, useState, ReactElement } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import { useTranslation } from '../i18n/useTranslation';
 import { getTheoryQuestById } from '../systems/missionLoader';
-import { loadProgress, saveProgress } from '../systems/storage';
+import { useGameState } from '../systems/GameStateContext';
 import { completeMission, recordAttempt } from '../systems/gameEngine';
 import { useToast } from '../systems/ToastContext';
 import { logActivity, ACTIVITY_TYPES } from '../systems/activityLogger';
 import type { LocalizedTheoryQuest } from '../data/theoryQuests';
 import './MissionDetail.css';
 
-/* eslint-disable react-hooks/set-state-in-effect */
-
 export default function TheoryQuestDetail(): ReactElement {
   const { questId } = useParams<{ questId: string }>();
   const navigate = useNavigate();
   const { t, language } = useTranslation();
+  const { progress, updateProgress } = useGameState();
   const toastContext = useToast();
   const showToast = toastContext?.showToast;
 
@@ -26,15 +25,9 @@ export default function TheoryQuestDetail(): ReactElement {
   const [selectedOption, setSelectedOption] = useState<string>('');
   const [hasAnswered, setHasAnswered] = useState<boolean>(false);
   const [isCorrect, setIsCorrect] = useState<boolean>(false);
-  const [isCompleted, setIsCompleted] = useState<boolean>(false);
   const [resultMessage, setResultMessage] = useState<string>('');
 
-  useEffect(() => {
-    const progress = loadProgress();
-    if (progress.completedMissions.includes(questId || '')) {
-      setIsCompleted(true);
-    }
-  }, [questId]);
+  const isCompleted = Boolean(questId && progress.completedMissions.includes(questId));
 
   if (!quest) {
     return (
@@ -63,19 +56,14 @@ export default function TheoryQuestDetail(): ReactElement {
 
     if (correct) {
       if (showToast) showToast(t('theoryQuest.correctToast', 'Answer is correct!'), 'success');
-      const state = loadProgress();
-      const withAttempt = recordAttempt(state, questId || '');
-      saveProgress(withAttempt);
-      const next = completeMission(withAttempt, questId || '', quest.xpReward);
-      saveProgress(next);
+      updateProgress((prev) => recordAttempt(prev, questId || ''));
+      updateProgress((prev) => completeMission(prev, questId || '', quest.xpReward));
       logActivity(ACTIVITY_TYPES.MISSION_COMPLETED, { missionId: questId, type: 'theory' }, `Completed theory quest: ${quest.title}`);
-      setIsCompleted(true);
       return;
     }
 
     if (showToast) showToast(t('theoryQuest.incorrectToast', 'Try again — review the explanation.').toString(), 'error');
-    const state = loadProgress();
-    saveProgress(recordAttempt(state, questId || ''));
+    updateProgress((prev) => recordAttempt(prev, questId || ''));
   };
 
   return (

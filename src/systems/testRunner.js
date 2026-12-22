@@ -4,6 +4,7 @@
    ========================================== */
 
 import { validateCode } from './codeValidator';
+import { maskCommentsAndLiterals } from './sorobanAnalyzer';
 
 export async function runTests(code, mission) {
     const results = [];
@@ -74,9 +75,12 @@ function checkSyntaxBasics(code) {
         return { passed: false, message: '✗ Code is empty — write your contract!' };
     }
 
+    // Brackets inside comments and string/char literals are not code
+    const codeOnly = maskCommentsAndLiterals(trimmed);
+
     // Check balanced braces
     let braceCount = 0;
-    for (const ch of trimmed) {
+    for (const ch of codeOnly) {
         if (ch === '{') braceCount++;
         if (ch === '}') braceCount--;
         if (braceCount < 0) {
@@ -89,7 +93,7 @@ function checkSyntaxBasics(code) {
 
     // Check balanced parentheses
     let parenCount = 0;
-    for (const ch of trimmed) {
+    for (const ch of codeOnly) {
         if (ch === '(') parenCount++;
         if (ch === ')') parenCount--;
         if (parenCount < 0) {

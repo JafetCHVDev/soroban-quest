@@ -131,7 +131,7 @@ Based on `src/systems/codeValidator.js`. Every listed type currently exists in c
 
 | Type | Required Fields | Example |
 ||---|---|---|
-| `contains_pattern` | `pattern` | `{ type: 'contains_pattern', pattern: 'env.storage()' }` |
+| `contains_pattern` | `pattern` (`function` optional) | `{ type: 'contains_pattern', pattern: 'env.storage()' }`, `{ type: 'contains_pattern', function: 'set_fee', pattern: 'require_auth()' }` |
 | `has_function` | `name` (`params` optional) | `{ type: 'has_function', name: 'transfer', params: ['env', 'from', 'to', 'amount'] }` |
 | `returns_type` | `function`, `returnType` | `{ type: 'returns_type', function: 'hello', returnType: 'Vec<Symbol>' }` |
 | `has_attribute` | `attribute` | `{ type: 'has_attribute', attribute: 'contractimpl' }` |
@@ -146,6 +146,7 @@ Notes:
 - `has_attribute` expects the attribute token (for example `contract` or `contractimpl`), not the full `#[...]` wrapper.
 - `returns_type` uses the key `function` in this codebase (not `functionName`).
 - `has_import` uses the key `module` in this codebase (not `importPath`).
+- `contains_pattern` ignores comments, so `// TODO: call require_auth()` in a template does not satisfy it. It also ignores the contents of string and char literals, unless the pattern itself contains a quote. With `function`, the pattern must appear inside the body of every function with that name (declarations without a body are skipped).
 
 ## Development Commands
 

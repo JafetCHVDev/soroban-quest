@@ -31,6 +31,7 @@
     "sections": {
       "navigation": "Navigation",
       "editor": "Éditeur de code",
+      "mission": "Page de mission (hors de l'éditeur)",
       "general": "Général"
     },
     "nav": {
@@ -44,8 +45,12 @@
       "runTests": "Exécuter le code / les tests",
       "resetTemplate": "Réinitialiser le modèle",
       "showSolution": "Afficher la solution",
-      "toggleHints": "Afficher ou masquer les indices",
-      "toggleTheme": "Changer le thème de l'éditeur"
+      "showHint": "Afficher l'indice suivant",
+      "toggleTheme": "Basculer entre thème clair et sombre"
+    },
+    "mission": {
+      "next": "Mission suivante",
+      "previous": "Mission précédente"
     },
     "general": {
       "openModal": "Ouvrir la fenêtre des raccourcis",
@@ -217,13 +222,19 @@
     "aria": {
       "selectAvatar": "Sélectionner l'avatar {{avatar}}",
       "completedListing": "Liste des missions terminées",
-      "completedEntry": "{{title}}, {{xp}} XP gagnés"
+      "completedEntry": "{{title}}, {{xp}} XP gagnés",
+      "lockedAvatar": "Avatar {{avatar}}, verrouillé. Achetez {{pack}} dans la Boutique pour le débloquer"
     },
     "editPanel": {
       "title": "Modifier le profil",
       "nameLabel": "Nom de l'aventurier",
       "avatarLegend": "Choisissez un avatar",
-      "namePlaceholder": "Saisir un nom"
+      "namePlaceholder": "Saisir un nom",
+      "freeAvatars": "Avatars gratuits",
+      "lockedPackHint": "Achetez {{pack}} dans la Boutique pour débloquer ces avatars"
+    },
+    "inventory": {
+      "avatarPackOwned": "Ses avatars sont débloqués. Choisissez-en un dans Modifier le profil."
     },
     "selector": {
       "title": "Profil actif",

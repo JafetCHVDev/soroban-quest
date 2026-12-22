@@ -32,6 +32,7 @@
     "sections": {
       "navigation": "ナビゲーション",
       "editor": "コードエディター",
+      "mission": "ミッションページ（エディター外）",
       "general": "一般"
     },
     "nav": {
@@ -45,8 +46,12 @@
       "runTests": "コード実行 / テスト実行",
       "resetTemplate": "テンプレートをリセット",
       "showSolution": "解答を表示",
-      "toggleHints": "ヒントを表示/非表示",
-      "toggleTheme": "エディターテーマを切り替え"
+      "showHint": "次のヒントを表示",
+      "toggleTheme": "ライト/ダークテーマを切り替え"
+    },
+    "mission": {
+      "next": "次のミッション",
+      "previous": "前のミッション"
     },
     "general": {
       "openModal": "キーボードショートカットを開く",
@@ -212,13 +217,19 @@
     "aria": {
       "selectAvatar": "アバター{{avatar}}を選択",
       "completedListing": "完了ミッションリスト",
-      "completedEntry": "{{title}}, {{xp}} XP獲得"
+      "completedEntry": "{{title}}, {{xp}} XP獲得",
+      "lockedAvatar": "アバター{{avatar}}はロックされています。ショップで{{pack}}を購入するとアンロックされます"
     },
     "editPanel": {
       "title": "プロフィール編集",
       "nameLabel": "冒険者の名前",
       "avatarLegend": "アバターを選択",
-      "namePlaceholder": "名前を入力"
+      "namePlaceholder": "名前を入力",
+      "freeAvatars": "無料アバター",
+      "lockedPackHint": "ショップで{{pack}}を購入すると、これらのアバターがアンロックされます"
+    },
+    "inventory": {
+      "avatarPackOwned": "アバターがアンロックされました。プロフィール編集で選択できます。"
     },
     "selector": {
       "title": "アクティブプロフィール",

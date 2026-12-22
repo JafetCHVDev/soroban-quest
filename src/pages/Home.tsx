@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 
 /* eslint-disable react-hooks/preserve-manual-memoization */
 
-import { loadProgress } from '../systems/storage';
 import { useTranslation } from '../i18n/useTranslation';
 import { getAllMissions } from '../systems/missionLoader';
 import { getDailyChallengeMission, isDailyChallengeCompleted, getTodayDateString } from '../systems/dailyChallenge';

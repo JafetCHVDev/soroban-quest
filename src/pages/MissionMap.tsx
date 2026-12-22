@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { loadProgress } from '../systems/storage';
+import { useGameState } from '../systems/GameStateContext';
 import { getAllMissions, isMissionUnlocked } from '../systems/missionLoader';
 import { getRecommendedMission } from '../systems/recommendationEngine';
 import { useTranslation } from '../i18n/useTranslation';
@@ -233,7 +233,7 @@ const DesktopMissionPath = memo(function DesktopMissionPath({
 export default function MissionMap() {
   useDocumentTitle('Mission Map');
   const navigate = useNavigate();
-  const state = loadProgress();
+  const { progress: state } = useGameState();
   const { t, language } = useTranslation();
   const missions = useMemo<LocalizedMission[]>(
     () => getAllMissions(language),
@@ -251,9 +251,8 @@ export default function MissionMap() {
 
   const hasStandalone = useMemo(() => missions.some((m) => m.standalone), [missions]);
 
-  // loadProgress() returns a new object on every render. Keying the derived
-  // mission states on the completed ids keeps them, and the path layout built
-  // from them, referentially stable until progress actually changes.
+  // Keying the derived mission states on the completed ids keeps them, and the
+  // path layout built from them, referentially stable until progress changes.
   const completedMissionsKey = state.completedMissions.join('\n');
   const missionStates = useMemo<(LocalizedMission & { completed: boolean; unlocked: boolean })[]>(() => {
     const completedMissions = completedMissionsKey ? completedMissionsKey.split('\n') : [];

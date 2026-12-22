@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 
@@ -22,6 +23,8 @@ vi.mock("../soundManager", () => ({
 }));
 
 import { useMissionCompileRunner } from "../useMissionCompileRunner";
+import { GameStateProvider } from "../GameStateContext";
+import { LanguageProvider } from "../../i18n";
 import { getAllMissions, getMissionById } from "../missionLoader";
 import { getDailyChallengeMission } from "../dailyChallenge";
 import { DAILY_CHALLENGE_BONUS_XP } from "../missionCompletion";
@@ -30,6 +33,14 @@ import { getDefaultState } from "../gameEngine";
 
 const mission = getMissionById("hello-soroban", "en");
 const t = (key, vars) => (vars ? `${key} ${JSON.stringify(vars)}` : key);
+
+function wrapper({ children }) {
+  return React.createElement(
+    LanguageProvider,
+    null,
+    React.createElement(GameStateProvider, null, children),
+  );
+}
 
 function render(code) {
   const options = {
@@ -43,7 +54,7 @@ function render(code) {
     setMarkers: vi.fn(),
     onVictory: vi.fn(),
   };
-  const hook = renderHook(() => useMissionCompileRunner(options));
+  const hook = renderHook(() => useMissionCompileRunner(options), { wrapper });
   return { ...hook, options };
 }
 
@@ -97,6 +108,33 @@ describe("useMissionCompileRunner", () => {
     const expectedXp = mission.xpReward + (isDaily ? DAILY_CHALLENGE_BONUS_XP : 0);
     expect(options.onVictory.mock.calls[0][0].xp).toBe(expectedXp);
     expect(loadProgress().xp).toBe(expectedXp);
+  });
+
+  it("passes doubled XP and base gold to onVictory when xp-boost is equipped and removes it from inventory", async () => {
+    saveProgress({
+      ...getDefaultState(),
+      inventory: { owned: ["xp-boost"], equipped: ["xp-boost"], hintTokens: 0 },
+    });
+    const { result, options } = render(mission.solution);
+
+    act(() => {
+      void result.current.handleRunTests();
+    });
+    await settle();
+
+    const isDaily = getDailyChallengeMission(getAllMissions("en")).id === mission.id;
+    const expectedXp = mission.xpReward * 2 + (isDaily ? DAILY_CHALLENGE_BONUS_XP : 0);
+    const expectedGold = Math.floor(mission.xpReward * 0.5);
+
+    expect(options.onVictory).toHaveBeenCalledTimes(1);
+    expect(options.onVictory.mock.calls[0][0].xp).toBe(expectedXp);
+    expect(options.onVictory.mock.calls[0][0].gold).toBe(expectedGold);
+
+    const persisted = loadProgress();
+    expect(persisted.xp).toBe(expectedXp);
+    expect(persisted.gold).toBe(expectedGold);
+    expect(persisted.inventory.owned).not.toContain("xp-boost");
+    expect(persisted.inventory.equipped).not.toContain("xp-boost");
   });
 
   it("reports a failing run without completing the mission", async () => {

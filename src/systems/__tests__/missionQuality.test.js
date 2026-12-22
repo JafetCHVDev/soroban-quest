@@ -264,6 +264,64 @@ describe('Mission Solution Correctness', () => {
 });
 
 // ===========================================================================
+// Category 2b: Starter templates must not complete their own mission (#446)
+// ===========================================================================
+describe('Mission Templates Do Not Pass Their Own Checks', () => {
+    missions.forEach((mission) => {
+        it(`[${mission.id}] untouched template should fail at least one check`, () => {
+            const result = validateCode(mission.template, mission.checks);
+            expect(result.passed).toBe(false);
+        });
+    });
+});
+
+describe('[access-control-fix] both admin functions must call require_auth()', () => {
+    const mission = missions.find((m) => m.id === 'access-control-fix');
+    const guard = `        let admin: Address = env.storage().instance().get(&ADMIN).unwrap();
+        admin.require_auth();
+`;
+    const protect = (code, fnName) =>
+        code.replace(
+            new RegExp(`(pub fn ${fnName}\\([^)]*\\) \\{\\n)`),
+            `$1${guard}`,
+        );
+
+    it('mission exists', () => {
+        expect(mission).toBeTruthy();
+    });
+
+    it('fails when only set_fee is protected', () => {
+        const code = protect(mission.template, 'set_fee');
+        expect(code).not.toBe(mission.template);
+        const result = validateCode(code, mission.checks);
+        expect(result.passed).toBe(false);
+        const failed = result.results.filter((r) => !r.passed);
+        expect(failed.map((r) => r.check.function)).toEqual(['pause']);
+    });
+
+    it('fails when only pause is protected', () => {
+        const code = protect(mission.template, 'pause');
+        expect(code).not.toBe(mission.template);
+        const result = validateCode(code, mission.checks);
+        expect(result.passed).toBe(false);
+        const failed = result.results.filter((r) => !r.passed);
+        expect(failed.map((r) => r.check.function)).toEqual(['set_fee']);
+    });
+
+    it('passes when both functions are protected', () => {
+        const code = protect(protect(mission.template, 'set_fee'), 'pause');
+        expect(validateCode(code, mission.checks).passed).toBe(true);
+    });
+
+    it('fails when require_auth() is only mentioned in comments', () => {
+        const code = mission.template
+            .replace('// Missing: admin.require_auth()', '// admin.require_auth();')
+            .replace('// Missing: admin.require_auth()', '/* admin.require_auth(); */');
+        expect(validateCode(code, mission.checks).passed).toBe(false);
+    });
+});
+
+// ===========================================================================
 // Category 3: Difficulty Progression Analysis
 // ===========================================================================
 describe('Difficulty Progression Analysis', () => {

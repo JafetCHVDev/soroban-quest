@@ -8,7 +8,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router-dom";
 import { campaigns, localizeCampaigns, getCampaignProgress } from "../data/campaigns";
-import { loadProgress, loadProfile } from "../systems/storage";
+import { useGameState } from "../systems/GameStateContext";
 import { downloadCampaignCertificate } from "../components/CampaignCertificate.jsx";
 import { getAllMissions, isMissionUnlocked } from "../systems/missionLoader";
 import { getLevelFromXP } from "../systems/gameEngine";
@@ -21,7 +21,7 @@ import useDocumentTitle from '../systems/useDocumentTitle';
 export default function Campaigns() {
   const { t, language } = useTranslation();
   useDocumentTitle('Campaigns');
-  const [progress, setProgress] = useState(loadProgress());
+  const { progress, profile } = useGameState();
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
   const [showLoreModal, setShowLoreModal] = useState(false);
   const [, _setFirstVisit] = useState(false);
@@ -47,12 +47,6 @@ export default function Campaigns() {
       setLoading(false);
     }, 200);
     return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    const handleStorageChange = () => setProgress(loadProgress());
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
   const closeModal = useCallback(() => {
@@ -117,7 +111,6 @@ export default function Campaigns() {
 
     setCertificateLoading(campaign.id);
     try {
-      const profile = loadProfile();
       const localeMap: Record<string, string> = {
         es: "es-ES",
         fr: "fr-FR",
