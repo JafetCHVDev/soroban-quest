@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 import Editor from "../components/LazyMonacoEditor";
@@ -26,7 +26,7 @@ import { useEditorPreferences } from "../systems/useEditorPreferences";
 import { useLiveValidation } from "../systems/useLiveValidation";
 import { useMissionCompileRunner } from "../systems/useMissionCompileRunner";
 import { useVictoryModal } from "../systems/useVictoryModal";
-import { useMissionShortcuts } from "../systems/useMissionShortcuts";
+import { useShortcutActions } from "../systems/shortcutActions";
 import { useMissionReplay } from "../systems/useMissionReplay";
 import MissionShortcutLegend from "../components/MissionShortcutLegend";
 import MissionTabs from "../components/MissionTabs";
@@ -58,6 +58,7 @@ export default function MissionDetail() {
 
   // --------------------------- States ---------------------------
   const [loading, setLoading] = useState(true);
+  const missionLoadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [code, setCode] = useState("");
   const [hintIndex, setHintIndex] = useState(-1);
   const [activeTab, setActiveTab] = useState("story");
@@ -133,9 +134,15 @@ export default function MissionDetail() {
           `Started mission: ${mission.title}`,
         );
       }, 1500);
+      missionLoadTimer.current = timer;
       // Cancel on mission change (e.g. N/P pressed during loading) so the
       // previous mission's template never lands in the new mission's editor.
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        if (missionLoadTimer.current === timer) {
+          missionLoadTimer.current = null;
+        }
+      };
     }
     setLoading(false);
     return undefined;
@@ -148,14 +155,14 @@ export default function MissionDetail() {
   }, [nextMissionItem, navigate]);
 
   const handlePreviousMission = useCallback(() => {
-    if (previousMissionItem) navigate(`/mission/${previousMissionItem.id}`);
+    if (previousMissionItem) {
+      if (missionLoadTimer.current !== null) {
+        clearTimeout(missionLoadTimer.current);
+        missionLoadTimer.current = null;
+      }
+      navigate(`/mission/${previousMissionItem.id}`);
+    }
   }, [previousMissionItem, navigate]);
-
-  useMissionShortcuts({
-    onRunTests: handleRunTests,
-    onNextMission: handleNextMission,
-    onPreviousMission: handlePreviousMission,
-  });
 
   const handleHint = (): void => {
     if (mission?.hints && hintIndex < mission.hints.length - 1) {
@@ -288,6 +295,21 @@ export default function MissionDetail() {
       if (showToast) showToast(t("missionDetail.toasts.solutionLoaded"), "info");
     }
   };
+
+  // Same conditions as the buttons: an action that cannot run is left out.
+  const workspaceReady = !loading && Boolean(mission) && !showReplay;
+  useShortcutActions({
+    "run-tests": workspaceReady ? handleRunTests : undefined,
+    "reset-template": workspaceReady
+      ? isRunning
+        ? (): void => {}
+        : handleReset
+      : undefined,
+    "show-solution": workspaceReady ? handleShowSolution : undefined,
+    "show-hint": workspaceReady && !noMoreHints ? handleHint : undefined,
+    "next-mission": mission ? handleNextMission : undefined,
+    "previous-mission": previousMissionItem ? handlePreviousMission : undefined,
+  });
 
   if (loading) return <MissionDetailSkeleton />;
 
