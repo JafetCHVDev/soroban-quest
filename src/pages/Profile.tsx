@@ -77,9 +77,8 @@ export default function Profile() {
   const importModalRef = useRef<HTMLDivElement | null>(null);
   const [authForm, setAuthForm] = useState({ email: '', username: '' });
   const [syncStatus, setSyncStatus] = useState(() => getCloudSyncStatus());
-  const [syncMessage, setSyncMessage] = useState(
-    'Sign in to sync progress across browsers. Progress stays on this device until you opt in.',
-  );
+  // Translation key under profile.sync, so it follows the language.
+  const [syncMessage, setSyncMessage] = useState('intro');
 
   // Inventory is part of the active profile's progress, so pack unlocks are per profile.
   const ownedItems = state.inventory?.owned ?? [];
@@ -228,35 +227,51 @@ export default function Profile() {
     setTimeout(() => setImportStatus(''), 3000);
   };
 
+  // Compares with the saved copy, so neither side is overwritten unseen.
+  const syncWithCopy = async (doneMessage: string): Promise<void> => {
+    setSyncStatus('syncing');
+    try {
+      const synced = await cloudSyncService.sync();
+      setSyncMessage(synced ? doneMessage : 'offline');
+    } catch {
+      setSyncMessage('failed');
+    }
+    setSyncStatus(getCloudSyncStatus());
+  };
+
   const handleAuthSubmit = async (mode: 'signin' | 'signup'): Promise<void> => {
+    if (!authForm.email.trim()) {
+      setSyncMessage('emailRequired');
+      showToast(t('profile.sync.emailRequired'), 'error');
+      return;
+    }
     try {
       if (mode === 'signup') {
         authService.signUp(authForm.email, authForm.username);
       } else {
         authService.signIn(authForm.email, authForm.username);
       }
-      await cloudSyncService.migrateLocalData();
-      setSyncStatus(getCloudSyncStatus());
-      setSyncMessage('Signed in. Cloud sync is local-first and opt-in.');
-      showToast('Signed in for cloud sync', 'success');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not sign in';
-      setSyncMessage(message);
-      showToast(message, 'error');
+    } catch {
+      setSyncMessage('failed');
+      showToast(t('profile.sync.failed'), 'error');
+      return;
     }
+    showToast(t('profile.sync.signedIn'), 'success');
+    await syncWithCopy('signedIn');
   };
 
   const handleSyncNow = async () => {
-    setSyncStatus('syncing');
-    await cloudSyncService.syncLocalToCloud();
-    setSyncStatus(getCloudSyncStatus());
-    setSyncMessage('Progress sync finished.');
+    if (!authService.isAuthenticated()) {
+      setSyncMessage('signInFirst');
+      return;
+    }
+    await syncWithCopy('finished');
   };
 
   const handleSignOut = () => {
     authService.signOut();
     setSyncStatus(getCloudSyncStatus());
-    setSyncMessage('Signed out. Progress stays on this device.');
+    setSyncMessage('signedOut');
   };
 
   const handleReset = async () => {
@@ -656,11 +671,11 @@ export default function Profile() {
       <div className="card profile-sync-card">
         <div className="profile-space-between">
           <div>
-            <h3 className="profile-section-title" style={{ marginBottom: 0 }}>Cloud Sync</h3>
-            <p className="profile-selector-help">{syncMessage}</p>
+            <h3 className="profile-section-title" style={{ marginBottom: 0 }}>{t('profile.sync.title')}</h3>
+            <p className="profile-selector-help">{t(`profile.sync.${syncMessage}`)}</p>
           </div>
           <span className={`sync-status-pill ${syncStatus === "synced" ? "success" : syncStatus === "syncing" ? "syncing" : syncStatus === "offline" ? "offline" : "idle"}`}>
-            {syncStatus}
+            {t(`profile.sync.status.${syncStatus}`)}
           </span>
         </div>
 
@@ -668,24 +683,24 @@ export default function Profile() {
           <input
             className="profile-input-full"
             type="email"
-            placeholder="Email"
+            placeholder={t('profile.sync.email')}
             value={authForm.email}
             onChange={(e) => setAuthForm((prev) => ({ ...prev, email: e.target.value }))}
           />
           <input
             className="profile-input-full"
             type="text"
-            placeholder="Display name"
+            placeholder={t('profile.sync.displayName')}
             value={authForm.username}
             onChange={(e) => setAuthForm((prev) => ({ ...prev, username: e.target.value }))}
           />
 
           <div className="flex gap-2 mt-3">
-            <button type="button" className="btn btn-secondary" onClick={() => handleAuthSubmit("signin")}>Sign in</button>
-            <button type="button" className="btn btn-secondary" onClick={() => handleAuthSubmit("signup")}>Sign up</button>
-            <button type="button" className="btn btn-ghost" onClick={handleSyncNow}>Sync now</button>
+            <button type="button" className="btn btn-secondary" onClick={() => handleAuthSubmit("signin")}>{t('profile.sync.signIn')}</button>
+            <button type="button" className="btn btn-secondary" onClick={() => handleAuthSubmit("signup")}>{t('profile.sync.signUp')}</button>
+            <button type="button" className="btn btn-ghost" onClick={handleSyncNow}>{t('profile.sync.syncNow')}</button>
             {authService.isAuthenticated() && (
-              <button type="button" className="btn btn-ghost" onClick={handleSignOut}>Sign out</button>
+              <button type="button" className="btn btn-ghost" onClick={handleSignOut}>{t('profile.sync.signOut')}</button>
             )}
           </div>
         </div>

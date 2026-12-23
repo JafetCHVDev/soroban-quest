@@ -254,6 +254,29 @@
       "current": "{{current}} / {{needed}} XP",
       "total": "Total: {{xp}} XP"
     },
+    "sync": {
+      "title": "Saved Copy",
+      "intro": "Sign in to keep a copy of your progress in this browser. It is not shared with other browsers or devices.",
+      "signedIn": "Signed in. Your progress and its copy in this browser are up to date.",
+      "finished": "Your progress and its copy in this browser are up to date.",
+      "offline": "You are offline. The saved copy was not checked.",
+      "failed": "Could not update the saved copy. Your progress was not deleted.",
+      "signInFirst": "Sign in first to save or restore a copy.",
+      "signedOut": "Signed out. Your progress and the saved copy stay in this browser.",
+      "emailRequired": "Enter an email to sign in.",
+      "email": "Email",
+      "displayName": "Display name",
+      "signIn": "Sign in",
+      "signUp": "Sign up",
+      "syncNow": "Save or restore now",
+      "signOut": "Sign out",
+      "status": {
+        "idle": "Idle",
+        "syncing": "Syncing",
+        "synced": "Up to date",
+        "offline": "Offline"
+      }
+    },
     "data": {
       "export": "Export",
       "import": "Import",

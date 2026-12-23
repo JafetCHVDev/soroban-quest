@@ -9,12 +9,9 @@ export interface User {
   lastSeen: number;
 }
 
-function generateUserId(): string {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-
-  return `player-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+/** Derived from the email, so signing in again always gives the same id. */
+function getUserIdForEmail(normalizedEmail: string): string {
+  return `player-${normalizedEmail}`;
 }
 
 function readStoredUser(): User | null {
@@ -63,15 +60,17 @@ class AuthService {
       throw new Error("An email is required for cloud sync.");
     }
 
+    // Keep the current id (possibly an old random one) only for the same email.
+    const current = this.user?.email === normalizedEmail ? this.user : null;
     const user: User = {
-      id: this.user?.id || generateUserId(),
+      id: current?.id || getUserIdForEmail(normalizedEmail),
       email: normalizedEmail,
       username: (
         username ||
         normalizedEmail.split("@")[0]
       ).trim(),
       provider: "local",
-      createdAt: this.user?.createdAt || Date.now(),
+      createdAt: current?.createdAt || Date.now(),
       lastSeen: Date.now(),
     };
 

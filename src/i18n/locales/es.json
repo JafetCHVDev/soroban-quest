@@ -253,6 +253,29 @@
       "current": "{{current}} / {{needed}} XP",
       "total": "Total: {{xp}} XP"
     },
+    "sync": {
+      "title": "Copia guardada",
+      "intro": "Inicia sesión para guardar una copia de tu progreso en este navegador. No se comparte con otros navegadores ni dispositivos.",
+      "signedIn": "Sesión iniciada. Tu progreso y su copia en este navegador están al día.",
+      "finished": "Tu progreso y su copia en este navegador están al día.",
+      "offline": "No tienes conexión. No se comprobó la copia guardada.",
+      "failed": "No se pudo actualizar la copia guardada. Tu progreso no se ha borrado.",
+      "signInFirst": "Primero inicia sesión para guardar o restaurar una copia.",
+      "signedOut": "Sesión cerrada. Tu progreso y la copia guardada permanecen en este navegador.",
+      "emailRequired": "Introduce un correo electrónico para iniciar sesión.",
+      "email": "Correo electrónico",
+      "displayName": "Nombre visible",
+      "signIn": "Iniciar sesión",
+      "signUp": "Registrarse",
+      "syncNow": "Guardar o restaurar ahora",
+      "signOut": "Cerrar sesión",
+      "status": {
+        "idle": "Inactivo",
+        "syncing": "Sincronizando",
+        "synced": "Al día",
+        "offline": "Sin conexión"
+      }
+    },
     "data": {
       "export": "Exportar",
       "import": "Importar",
