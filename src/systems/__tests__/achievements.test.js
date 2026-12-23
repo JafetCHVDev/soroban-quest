@@ -24,6 +24,7 @@ import en from "../../i18n/locales/en.json";
 import es from "../../i18n/locales/es.json";
 import fr from "../../i18n/locales/fr.json";
 import ja from "../../i18n/locales/ja.json";
+import ko from "../../i18n/locales/ko.json";
 import zhCN from "../../i18n/locales/zh-CN.json";
 
 const ids = (list) => list.map((a) => a.id);
@@ -58,6 +59,7 @@ describe("achievements (unified model)", () => {
       ["es", es],
       ["fr", fr],
       ["ja", ja],
+      ["ko", ko],
       ["zh-CN", zhCN],
     ])("has %s translations for every achievement", (_lang, locale) => {
       for (const a of ACHIEVEMENTS) {
