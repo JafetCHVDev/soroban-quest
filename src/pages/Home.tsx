@@ -23,7 +23,7 @@ import type { LocalizedMission } from '../types/game';
 export default function Home(): ReactElement {
     useDocumentTitle('Home');
     const navigate = useNavigate();
-    const { progress, updateProgress } = useGameState();
+    const { progress, updateProgress, activeProfileId } = useGameState();
     const state = progress;
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const { t, language } = useTranslation();
@@ -32,6 +32,13 @@ export default function Home(): ReactElement {
     const hasMissions = completedCount > 0;
     const [loading, setLoading] = useState(true);
     const [showOnboarding] = useState(() => shouldShowOnboarding());
+    const [activitySnapshot, setActivitySnapshot] = useState(() => ({
+        profileId: activeProfileId,
+        entries: getActivityLog().slice(0, 5),
+    }));
+    const activityLog = activitySnapshot.profileId === activeProfileId
+        ? activitySnapshot.entries
+        : getActivityLog().slice(0, 5);
 
     // Loading effect
     useEffect(() => {
@@ -119,7 +126,16 @@ export default function Home(): ReactElement {
         };
     }, []);
 
-    const activityLog = useMemo(() => getActivityLog().slice(0, 5), []);
+    useEffect(() => {
+        const refreshActivity = (): void => {
+            setActivitySnapshot({
+                profileId: activeProfileId,
+                entries: getActivityLog().slice(0, 5),
+            });
+        };
+        window.addEventListener('activity_logged', refreshActivity);
+        return () => window.removeEventListener('activity_logged', refreshActivity);
+    }, [activeProfileId]);
     const rankTitle = getRankTitle(state.level);
     const totalMissions = missions.length;
     const badgesCount = state.badges.length;

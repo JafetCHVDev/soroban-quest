@@ -7,6 +7,9 @@ import {
 } from "../activityLogger";
 
 const LOG_KEY = "soroban_quest_activity_log";
+const PROFILE_LOG_KEY = `${LOG_KEY}_player-1`;
+const MIGRATION_KEY = `${LOG_KEY}_profile_migration_complete`;
+const ACTIVE_PROFILE_KEY = "soroban_quest_active_profile";
 
 describe("activityLogger", () => {
   let storage;
@@ -96,7 +99,7 @@ describe("activityLogger", () => {
         message: "Started mission",
       });
       expect(new Date(log[0].timestamp).toISOString()).toBe(log[0].timestamp);
-      expect(localStorage.setItem).toHaveBeenCalledWith(LOG_KEY, JSON.stringify(log));
+      expect(storage[PROFILE_LOG_KEY]).toBe(JSON.stringify(log));
 
       vi.useRealTimers();
     });
@@ -121,6 +124,24 @@ describe("activityLogger", () => {
       expect(log[0].message).toBe("entry 209");
       expect(log.at(-1).message).toBe("entry 10");
       expect(log.some((entry) => entry.message === "entry 9")).toBe(false);
+    });
+
+    it("keeps each profile's log separate and applies the limit per profile", () => {
+      for (let i = 0; i < 205; i++) {
+        logActivity("STREAK", { index: i }, `profile one ${i}`);
+      }
+
+      localStorage.setItem(ACTIVE_PROFILE_KEY, "player-2");
+      for (let i = 0; i < 205; i++) {
+        logActivity("STREAK", { index: i }, `profile two ${i}`);
+      }
+
+      expect(getActivityLog()).toHaveLength(200);
+      expect(getActivityLog()[0].message).toBe("profile two 204");
+
+      localStorage.setItem(ACTIVE_PROFILE_KEY, "player-1");
+      expect(getActivityLog()).toHaveLength(200);
+      expect(getActivityLog()[0].message).toBe("profile one 204");
     });
 
     it("dispatches an activity_logged custom event with the new entry", () => {
@@ -159,14 +180,14 @@ describe("activityLogger", () => {
       const mockLog = [
         { id: "1", timestamp: "2026-01-01T00:00:00.000Z", type: "STREAK", data: {}, message: "test" },
       ];
-      storage[LOG_KEY] = JSON.stringify(mockLog);
+      storage[PROFILE_LOG_KEY] = JSON.stringify(mockLog);
 
       const log = getActivityLog();
       expect(log).toEqual(mockLog);
     });
 
     it("returns an empty array when stored data is corrupted", () => {
-      storage[LOG_KEY] = "not valid json {{{";
+      storage[PROFILE_LOG_KEY] = "not valid json {{{";
 
       expect(getActivityLog()).toEqual([]);
     });
@@ -174,20 +195,40 @@ describe("activityLogger", () => {
     it.each([JSON.stringify(null), JSON.stringify({ type: "STREAK" }), JSON.stringify("entry")])(
       "returns an empty array for invalid stored log data: %s",
       (invalidLog) => {
-        storage[LOG_KEY] = invalidLog;
+        storage[PROFILE_LOG_KEY] = invalidLog;
 
         expect(getActivityLog()).toEqual([]);
       }
     );
+
+    it("migrates the legacy log to the active profile only once", () => {
+      const legacyLog = [
+        { id: "legacy", timestamp: "2026-01-01T00:00:00.000Z", type: "STREAK", data: {}, message: "old entry" },
+      ];
+      storage[LOG_KEY] = JSON.stringify(legacyLog);
+
+      expect(getActivityLog()).toEqual(legacyLog);
+      expect(storage[LOG_KEY]).toBeUndefined();
+      expect(storage[MIGRATION_KEY]).toBe("true");
+
+      localStorage.setItem(ACTIVE_PROFILE_KEY, "player-2");
+      expect(getActivityLog()).toEqual([]);
+      expect(storage[`${LOG_KEY}_player-2`]).toBeUndefined();
+    });
   });
 
   describe("clearLog", () => {
-    it("removes the log from localStorage", () => {
+    it("removes only the active profile's log", () => {
       logActivity("MISSION_STARTED", {}, "test");
       expect(getActivityLog()).toHaveLength(1);
 
+      localStorage.setItem(ACTIVE_PROFILE_KEY, "player-2");
+      logActivity("MISSION_STARTED", {}, "other profile");
       clearLog();
       expect(getActivityLog()).toEqual([]);
+
+      localStorage.setItem(ACTIVE_PROFILE_KEY, "player-1");
+      expect(getActivityLog()).toHaveLength(1);
     });
 
     it("does not throw when no log exists", () => {

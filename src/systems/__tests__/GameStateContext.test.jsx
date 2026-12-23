@@ -36,6 +36,7 @@ import { useMissionCompileRunner } from "../useMissionCompileRunner";
 import { getDefaultState, spendGoldForHint, updateStreak } from "../gameEngine";
 import { getMissionById } from "../missionLoader";
 import { getTheoryQuestById } from "../missionLoader";
+import { getActivityLog, logActivity } from "../activityLogger";
 import {
   addProfile,
   loadProfiles,
@@ -462,5 +463,46 @@ describe("GameStateProvider cross-tab updates", () => {
     fireStorage("soroban_quest_lang");
 
     expect(text("active")).toBe(firstId);
+  });
+});
+
+describe("GameStateProvider reset behavior", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    saveProgress(getDefaultState());
+  });
+
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it("clears only the active profile's activity log when progress is reset", () => {
+    const firstId = loadProfiles()[0].id;
+    const secondId = addProfile({ name: "Second Player" }).slice(-1)[0].id;
+
+    setActiveProfileId(firstId);
+    logActivity("STREAK", {}, "first profile");
+    setActiveProfileId(secondId);
+    logActivity("STREAK", {}, "second profile");
+    setActiveProfileId(firstId);
+
+    function ResetControl() {
+      const { resetProgress } = useGameState();
+      return <button onClick={() => void resetProgress()}>Reset progress</button>;
+    }
+
+    render(
+      <GameStateProvider>
+        <ResetControl />
+      </GameStateProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset progress" }));
+    fireEvent.click(screen.getByRole("button", { name: "common.confirm" }));
+
+    expect(getActivityLog()).toEqual([]);
+    setActiveProfileId(secondId);
+    expect(getActivityLog().map((entry) => entry.message)).toEqual(["second profile"]);
   });
 });
