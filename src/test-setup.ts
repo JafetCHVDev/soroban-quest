@@ -5,9 +5,9 @@
 
 // Disable Node's experimental localStorage to avoid conflicts with jsdom
 if (typeof globalThis.localStorage !== 'undefined') {
-  delete (globalThis as any).localStorage;
+  Reflect.deleteProperty(globalThis, 'localStorage');
 }
 
 if (typeof globalThis.sessionStorage !== 'undefined') {
-  delete (globalThis as any).sessionStorage;
+  Reflect.deleteProperty(globalThis, 'sessionStorage');
 }
