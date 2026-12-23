@@ -42,7 +42,7 @@ function AppContent(): ReactElement {
     language: string;
     error: boolean;
   } | null>(null);
-  const needsMissionLocale = ['es', 'fr', 'ja', 'zh-CN'].includes(language);
+  const needsMissionLocale = ['es', 'fr', 'ja', 'ko', 'zh-CN'].includes(language);
   const missionLocaleReady = !needsMissionLocale || missionLocaleResult?.language === language;
   const missionLocaleError =
     missionLocaleResult?.language === language && missionLocaleResult.error;

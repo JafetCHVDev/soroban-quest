@@ -18,6 +18,7 @@ import es from './locales/es.json';
 import fr from './locales/fr.json';
 import zhCN from './locales/zh-CN.json';
 import ja from './locales/ja.json';
+import ko from './locales/ko.json';
 import {
   setActiveLanguage,
   SUPPORTED_LANGS,
@@ -37,6 +38,7 @@ const LOCALES: Record<SupportedLang, LocaleMessages> = {
   fr,
   'zh-CN': zhCN,
   ja,
+  ko,
 };
 const SUPPORTED = SUPPORTED_LANGS;
 const STORAGE_KEY = 'soroban_quest_lang';

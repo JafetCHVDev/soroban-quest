@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { getActivityLog, ACTIVITY_TYPES, clearLog, ActivityEntry } from '../systems/activityLogger';
 import { useGameState } from '../systems/GameStateContext';
@@ -154,14 +154,29 @@ function matchesDateFilter(timestamp: string, filter: string): boolean {
 export default function Journal() {
   useDocumentTitle('Journal');
   const { t, language } = useTranslation();
-  const { progress: state } = useGameState();
+  const { progress: state, activeProfileId } = useGameState();
 
-  const [log, setLog] = useState(() => getActivityLog());
+  const [logSnapshot, setLogSnapshot] = useState(() => ({
+    profileId: activeProfileId,
+    entries: getActivityLog(),
+  }));
+  const log =
+    logSnapshot.profileId === activeProfileId
+      ? logSnapshot.entries
+      : getActivityLog();
   const [filter, setFilter] = useState('ALL');
   const [dateFilter, setDateFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const timelineRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const refreshLog = (): void => {
+      setLogSnapshot({ profileId: activeProfileId, entries: getActivityLog() });
+    };
+    window.addEventListener('activity_logged', refreshLog);
+    return () => window.removeEventListener('activity_logged', refreshLog);
+  }, [activeProfileId]);
 
   const filteredLog = useMemo(() => {
     return filterJournalEntries(log, { typeFilter: filter, dateFilter, searchTerm }, t);
@@ -185,7 +200,7 @@ export default function Journal() {
 
   const confirmClear = (): void => {
     clearLog();
-    setLog([]);
+    setLogSnapshot({ profileId: activeProfileId, entries: [] });
     setShowClearConfirm(false);
   };
 

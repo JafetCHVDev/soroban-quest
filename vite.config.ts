@@ -89,6 +89,12 @@ export default defineConfig({
             return 'vendor-pwa';
           }
 
+          // UI texts other than English, so that adding a language does not
+          // push the app shell over the CI bundle budget.
+          if (/src\/i18n\/locales\/(?!en\.json)/.test(id)) {
+            return 'ui-locales';
+          }
+
           return undefined;
         },
       },
@@ -96,5 +102,8 @@ export default defineConfig({
   },
   test: {
     exclude: ['e2e/**', 'node_modules/**'],
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: './src/test-setup.ts',
   },
 });

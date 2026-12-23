@@ -44,7 +44,7 @@ export function loadMissions() {
 
 export function loadMissionLocales() {
   const locales = {};
-  for (const locale of ['en', 'es', 'fr', 'ja', 'zh-CN']) {
+  for (const locale of ['en', 'es', 'fr', 'ja', 'ko', 'zh-CN']) {
     const replacements = [];
     if (locale === 'en') {
       const markdown = JSON.stringify(fs.readFileSync(path.join(root, 'src/data/missions/hello-soroban.md'), 'utf8'));
