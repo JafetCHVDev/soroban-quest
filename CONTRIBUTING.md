@@ -125,13 +125,69 @@ npm run mission:validate
 
 Validation checks mission fields, localized content and locale-key resolution, check types and their required properties, duplicate IDs/orders, campaign-to-mission references, and every JSON file in `src/data/missions/authored/`. CI runs the same command.
 
+## Adding a New Language
+
+Korean (`ko`) is the reference: search the repository for `ko` to see each of these changes. Use a two-letter code such as `ko`.
+
+### 1. Register the language
+
+| File | What to change |
+|---|---|
+| `src/i18n/languageBridge.ts` | Add the code to `SUPPORTED_LANGS`. The `SupportedLang` type, the language selector and browser detection use this list. |
+| `src/i18n/index.tsx` | Import the new locale file and add it to `LOCALES`. |
+| `src/i18n/locales/en.json` | Add the language's own name under `languages` (for example `"ko": "한국어"`). |
+| `src/App.tsx` | Add the code to the list in `needsMissionLocale`, so its missions are downloaded. |
+| `src/systems/missionLoader.js` | Add the code to `localeLoaders` and `authoredLocaleModules`. |
+| `src/pages/Campaigns.tsx` | Add the date locale to `localeMap` (for example `ko: "ko-KR"`), used on certificates. |
+| `src/i18n/i18n.css` | Only if the language needs its own text rules. Korean needs `word-break: keep-all`, so that words are not split between lines. |
+| `scripts/mission-schema.mjs` | Add the code to `TRANSLATION_LOCALES`, so its coverage is reported. |
+| `scripts/mission-data.mjs` | Add the code to the list in `loadMissionLocales`. |
+| `scripts/create-mission.mjs` | Add the code to `localeContent` and to the list of locales that are written. |
+
+A code with a region, such as `zh-CN`, also needs changes in `detectBrowserLanguage` (`src/i18n/index.tsx`), which only compares the part before the hyphen, and in `normalizeMissionLanguage` (`src/systems/missionLoader.js`).
+
+### 2. Translate the content
+
+| File | Content |
+|---|---|
+| `src/i18n/locales/<code>.json` (new) | Every UI text, with exactly the keys of `en.json`. Achievement and badge names and descriptions are under `badges`. |
+| `src/data/missions/i18n/<code>.js` (new) | `title`, `story`, `learningGoal` and `hints` of every mission in `missions.js`. |
+| `src/data/missions/authored/i18n/<code>/<id>.json` (new) | The same fields for every mission in `src/data/missions/authored/`, if there are any. |
+| `src/data/campaigns.js` | `title`, `description` and `lore` of every campaign, under `i18n.<code>`. |
+| `src/data/theoryQuests.ts` | Optional. Theory quests without a translation are shown in English. |
+
+- Do not translate code blocks, Rust identifiers, Soroban SDK names or `{{placeholders}}`.
+- In Markdown, a closing `*` or `**` right after a quotation mark, period or bracket only works if a space or punctuation follows it. Languages that attach particles to words, such as Korean, need a space there.
+
+### 3. Add tests
+
+| File | What to change |
+|---|---|
+| `src/i18n/__tests__/languageBridge.test.ts` | Add the code to the expected list of languages. |
+| `src/systems/__tests__/achievements.test.js` | Add the locale to the achievement translation check. |
+| `src/i18n/__tests__/<language>-localization.test.jsx` (new) | Copy `korean-localization.test.jsx`: key parity, selection, detection, missions and campaigns. |
+
+### 4. Check it
+
+```bash
+npm run mission:validate   # The new language must be complete in the coverage report
+npm test
+npm run lint
+npm run typecheck
+npm run build
+```
+
+CI also fails if a file in `dist/assets` is larger than 204,800 bytes. UI texts other than English share the `ui-locales` chunk defined in `vite.config.ts`, and each language's missions get their own chunk.
+
+Finally, choose the language in the app and look at the missions, campaigns and achievements pages.
+
 ## Validation Check Types Reference
 
 Based on `src/systems/codeValidator.js`. Every listed type currently exists in code.
 
 | Type | Required Fields | Example |
 ||---|---|---|
-| `contains_pattern` | `pattern` | `{ type: 'contains_pattern', pattern: 'env.storage()' }` |
+| `contains_pattern` | `pattern` (`function` optional) | `{ type: 'contains_pattern', pattern: 'env.storage()' }`, `{ type: 'contains_pattern', function: 'set_fee', pattern: 'require_auth()' }` |
 | `has_function` | `name` (`params` optional) | `{ type: 'has_function', name: 'transfer', params: ['env', 'from', 'to', 'amount'] }` |
 | `returns_type` | `function`, `returnType` | `{ type: 'returns_type', function: 'hello', returnType: 'Vec<Symbol>' }` |
 | `has_attribute` | `attribute` | `{ type: 'has_attribute', attribute: 'contractimpl' }` |
@@ -146,6 +202,7 @@ Notes:
 - `has_attribute` expects the attribute token (for example `contract` or `contractimpl`), not the full `#[...]` wrapper.
 - `returns_type` uses the key `function` in this codebase (not `functionName`).
 - `has_import` uses the key `module` in this codebase (not `importPath`).
+- `contains_pattern` ignores comments, so `// TODO: call require_auth()` in a template does not satisfy it. It also ignores the contents of string and char literals, unless the pattern itself contains a quote. With `function`, the pattern must appear inside the body of every function with that name (declarations without a body are skipped).
 
 ## Development Commands
 

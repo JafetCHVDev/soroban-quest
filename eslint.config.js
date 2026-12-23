@@ -47,8 +47,8 @@ export default [
   },
   js.configs.recommended,
   {
-    // Target both .js, .ts, and .tsx files inside src
-    files: ['src/**/*.{js,ts,tsx}'],
+    // Target both .js, .jsx, .ts, and .tsx files inside src
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -89,6 +89,37 @@ export default [
       ],
 
       'no-console': 'off',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: './systems/storage',
+              importNames: ['loadProgress', 'saveProgress', 'resetProgress'],
+              message:
+                'Read and write progress through GameStateContext (useGameState) instead of importing storage directly.',
+            },
+            {
+              name: '../systems/storage',
+              importNames: ['loadProgress', 'saveProgress', 'resetProgress'],
+              message:
+                'Read and write progress through GameStateContext (useGameState) instead of importing storage directly.',
+            },
+            {
+              name: './storage',
+              importNames: ['loadProgress', 'saveProgress', 'resetProgress'],
+              message:
+                'Read and write progress through GameStateContext (useGameState) instead of importing storage directly.',
+            },
+            {
+              name: '@systems/storage',
+              importNames: ['loadProgress', 'saveProgress', 'resetProgress'],
+              message:
+                'Read and write progress through GameStateContext (useGameState) instead of importing storage directly.',
+            },
+          ],
+        },
+      ],
       ...prettier.rules,
     },
     settings: {
@@ -98,10 +129,29 @@ export default [
     },
   },
   {
+    files: [
+      'src/systems/GameStateContext.tsx',
+      'src/systems/storage.js',
+      'src/systems/cloudSync.ts',
+      'src/types/index.ts',
+      'src/**/__tests__/**/*.{js,jsx,ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': 'off',
+    },
+  },
+  {
     // Disable no-useless-escape for data files with i18n content (backticks in template strings)
     files: ['src/data/missions.js', 'src/data/campaigns.js'],
     rules: {
       'no-useless-escape': 'off',
+    },
+  },
+  {
+    // .jsx files don't use PropTypes — the project relies on TypeScript for type safety.
+    files: ['src/**/*.jsx'],
+    rules: {
+      'react/prop-types': 'off',
     },
   },
 ];

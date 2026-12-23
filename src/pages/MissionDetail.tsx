@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 import Editor from "../components/LazyMonacoEditor";
-import { getMissionById, getNextMission } from "../systems/missionLoader";
+import { getMissionById, getNextMission, getPreviousMission } from "../systems/missionLoader";
 import {
   HINT_GOLD_COST,
   getHintTokenCount,
@@ -26,7 +26,7 @@ import { useEditorPreferences } from "../systems/useEditorPreferences";
 import { useLiveValidation } from "../systems/useLiveValidation";
 import { useMissionCompileRunner } from "../systems/useMissionCompileRunner";
 import { useVictoryModal } from "../systems/useVictoryModal";
-import { useMissionShortcuts } from "../systems/useMissionShortcuts";
+import { useShortcutActions } from "../systems/shortcutActions";
 import { useMissionReplay } from "../systems/useMissionReplay";
 import MissionShortcutLegend from "../components/MissionShortcutLegend";
 import MissionTabs from "../components/MissionTabs";
@@ -58,6 +58,7 @@ export default function MissionDetail() {
 
   // --------------------------- States ---------------------------
   const [loading, setLoading] = useState(true);
+  const missionLoadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [code, setCode] = useState("");
   const [hintIndex, setHintIndex] = useState(-1);
   const [activeTab, setActiveTab] = useState("story");
@@ -110,7 +111,7 @@ export default function MissionDetail() {
     [missionId, language],
   );
   const previousMissionItem = useMemo(
-    () => missionId ? getMissionById(String(Number(missionId) - 1), language) : null,
+    () => missionId ? getPreviousMission(missionId, language) : null,
     [missionId, language],
   );
 
@@ -119,7 +120,7 @@ export default function MissionDetail() {
   useEffect(() => {
     setLoading(true);
     if (mission) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setCode(mission.template || "");
         clearTestResults();
         setHintIndex(-1);
@@ -133,9 +134,18 @@ export default function MissionDetail() {
           `Started mission: ${mission.title}`,
         );
       }, 1500);
-    } else {
-      setLoading(false);
+      missionLoadTimer.current = timer;
+      // Cancel on mission change (e.g. N/P pressed during loading) so the
+      // previous mission's template never lands in the new mission's editor.
+      return () => {
+        clearTimeout(timer);
+        if (missionLoadTimer.current === timer) {
+          missionLoadTimer.current = null;
+        }
+      };
     }
+    setLoading(false);
+    return undefined;
   }, [missionId, mission, clearTestResults, closeVictory, resetLiveValidation]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
@@ -145,14 +155,14 @@ export default function MissionDetail() {
   }, [nextMissionItem, navigate]);
 
   const handlePreviousMission = useCallback(() => {
-    if (previousMissionItem) navigate(`/mission/${previousMissionItem.id}`);
+    if (previousMissionItem) {
+      if (missionLoadTimer.current !== null) {
+        clearTimeout(missionLoadTimer.current);
+        missionLoadTimer.current = null;
+      }
+      navigate(`/mission/${previousMissionItem.id}`);
+    }
   }, [previousMissionItem, navigate]);
-
-  useMissionShortcuts({
-    onRunTests: handleRunTests,
-    onNextMission: handleNextMission,
-    onPreviousMission: handlePreviousMission,
-  });
 
   const handleHint = (): void => {
     if (mission?.hints && hintIndex < mission.hints.length - 1) {
@@ -187,8 +197,16 @@ export default function MissionDetail() {
       return;
     }
 
-    const updated = spendGoldForHint(progress, missionId, nextHintIndex, HINT_GOLD_COST);
-    if (updated.insufficientGold) {
+    let hintResult: ReturnType<typeof spendGoldForHint> | null = null;
+    updateProgress((prev) => {
+      hintResult = spendGoldForHint(prev, missionId, nextHintIndex, HINT_GOLD_COST);
+      if (hintResult.insufficientGold || hintResult.hintAlreadyUnlocked) {
+        return prev;
+      }
+      return hintResult;
+    });
+
+    if (hintResult?.insufficientGold) {
       if (showToast) {
         showToast(
           t("missionDetail.toasts.hintInsufficientGold", { cost: HINT_GOLD_COST }),
@@ -198,8 +216,17 @@ export default function MissionDetail() {
       return;
     }
 
-    updateProgress(updated);
     setHintIndex(nextHintIndex);
+    if (hintResult?.hintAlreadyUnlocked) {
+      if (showToast) {
+        showToast(
+          t("missionDetail.toasts.hintUnlocked", { index: nextHintIndex + 1 }),
+          "info",
+        );
+      }
+      return;
+    }
+
     if (showToast) {
       showToast(
         t("missionDetail.toasts.hintGoldUnlocked", {
@@ -220,14 +247,21 @@ export default function MissionDetail() {
   const handleUseHintToken = (): void => {
     if (!mission?.hints || missionId === undefined || noMoreHints) return;
 
-    const updated = spendHintTokenForHint(progress, missionId, nextHintIndex);
-    if (updated.insufficientTokens) {
+    let tokenResult: ReturnType<typeof spendHintTokenForHint> | null = null;
+    updateProgress((prev) => {
+      tokenResult = spendHintTokenForHint(prev, missionId, nextHintIndex);
+      if (tokenResult.insufficientTokens || tokenResult.hintAlreadyUnlocked) {
+        return prev;
+      }
+      return tokenResult;
+    });
+
+    if (tokenResult?.insufficientTokens) {
       if (showToast) showToast(t("missionDetail.toasts.hintTokenMissing"), "error");
       return;
     }
 
-    if (!updated.hintAlreadyUnlocked) {
-      updateProgress(updated);
+    if (!tokenResult?.hintAlreadyUnlocked) {
       logActivity(
         ACTIVITY_TYPES.HINT_USED,
         { missionId, hintIndex: nextHintIndex, title: mission.title, hintToken: true },
@@ -238,7 +272,7 @@ export default function MissionDetail() {
 
     if (showToast) {
       showToast(
-        updated.hintAlreadyUnlocked
+        tokenResult?.hintAlreadyUnlocked
           ? t("missionDetail.toasts.hintUnlocked", { index: nextHintIndex + 1 })
           : t("missionDetail.toasts.hintTokenUnlocked", { index: nextHintIndex + 1 }),
         "success",
@@ -261,6 +295,21 @@ export default function MissionDetail() {
       if (showToast) showToast(t("missionDetail.toasts.solutionLoaded"), "info");
     }
   };
+
+  // Same conditions as the buttons: an action that cannot run is left out.
+  const workspaceReady = !loading && Boolean(mission) && !showReplay;
+  useShortcutActions({
+    "run-tests": workspaceReady ? handleRunTests : undefined,
+    "reset-template": workspaceReady
+      ? isRunning
+        ? (): void => {}
+        : handleReset
+      : undefined,
+    "show-solution": workspaceReady ? handleShowSolution : undefined,
+    "show-hint": workspaceReady && !noMoreHints ? handleHint : undefined,
+    "next-mission": mission ? handleNextMission : undefined,
+    "previous-mission": previousMissionItem ? handlePreviousMission : undefined,
+  });
 
   if (loading) return <MissionDetailSkeleton />;
 

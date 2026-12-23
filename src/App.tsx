@@ -5,12 +5,11 @@ import Footer from './components/Footer';
 import useScrollToTop from './hooks/useScrollToTop';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './systems/ToastContext';
-import { GameStateProvider } from './systems/GameStateContext';
+import { GameStateProvider, useGameState } from './systems/GameStateContext';
 import LoadingScreen from './components/LoadingScreen';
-import { loadProgress, saveProgress } from './systems/storage';
 import { updateStreak } from './systems/gameEngine';
-import { scheduleCloudSync } from './systems/cloudSync';
 import { useKeyboardShortcuts } from './systems/useKeyboardShortcuts';
+import { dispatchShortcutAction } from './systems/shortcutActions';
 import { useTranslation } from './i18n/useTranslation';
 import KeyboardShortcuts from './components/KeyboardShortcuts';
 import './systems/Toast.css';
@@ -37,12 +36,13 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 function AppContent(): ReactElement {
   const navigate = useNavigate();
   const { language, t } = useTranslation();
+  const { updateProgress, activeProfileId } = useGameState();
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [missionLocaleResult, setMissionLocaleResult] = useState<{
     language: string;
     error: boolean;
   } | null>(null);
-  const needsMissionLocale = ['es', 'fr', 'ja', 'zh-CN'].includes(language);
+  const needsMissionLocale = ['es', 'fr', 'ja', 'ko', 'zh-CN'].includes(language);
   const missionLocaleReady = !needsMissionLocale || missionLocaleResult?.language === language;
   const missionLocaleError =
     missionLocaleResult?.language === language && missionLocaleResult.error;
@@ -72,37 +72,33 @@ function AppContent(): ReactElement {
   useScrollToTop();
 
   useEffect(() => {
-    const state = loadProgress();
-    const newState = updateStreak(state);
-    saveProgress(newState);
-    scheduleCloudSync?.();
-  }, []);
+    updateProgress((prev) => updateStreak(prev));
+  }, [updateProgress, activeProfileId]);
 
   // Register global keyboard shortcuts handler
   useKeyboardShortcuts({
     isOpen: isShortcutsOpen,
     setIsOpen: setIsShortcutsOpen,
-    onAction: (action: string): void => {
+    onAction: (action: string): boolean => {
       switch (action) {
         case 'home':
           navigate('/');
-          break;
+          return true;
         case 'campaigns':
           navigate('/campaigns');
-          break;
+          return true;
         case 'missions':
           navigate('/missions');
-          break;
+          return true;
         case 'profile':
           navigate('/profile');
-          break;
+          return true;
         case 'journal':
           navigate('/journal');
-          break;
+          return true;
         default:
-          // Editor & mission specific actions can be dispatched or listened to via custom events if needed
-          window.dispatchEvent(new CustomEvent('soroban:shortcut', { detail: { action } }));
-          break;
+          // Theme and mission actions belong to the component that can run them
+          return dispatchShortcutAction(action);
       }
     },
   });

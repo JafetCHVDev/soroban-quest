@@ -35,14 +35,22 @@ const SHORTCUT_SECTIONS: ShortcutSection[] = [
       { key: 'Ctrl/Cmd + Enter', labelKey: 'shortcuts.editor.runTests' },
       { key: 'Ctrl/Cmd + Shift + R', labelKey: 'shortcuts.editor.resetTemplate' },
       { key: 'Ctrl/Cmd + Shift + S', labelKey: 'shortcuts.editor.showSolution' },
-      { key: 'Ctrl/Cmd + /', labelKey: 'shortcuts.editor.toggleHints' },
+      { key: 'Ctrl/Cmd + Shift + E', labelKey: 'shortcuts.editor.showHint' },
       { key: 'Ctrl/Cmd + Shift + H', labelKey: 'shortcuts.editor.toggleTheme' },
+    ],
+  },
+  {
+    titleKey: 'shortcuts.sections.mission',
+    shortcuts: [
+      { key: 'R', labelKey: 'shortcuts.editor.runTests' },
+      { key: 'N', labelKey: 'shortcuts.mission.next' },
+      { key: 'P', labelKey: 'shortcuts.mission.previous' },
     ],
   },
   {
     titleKey: 'shortcuts.sections.general',
     shortcuts: [
-      { key: '? or Ctrl/Cmd + K', labelKey: 'shortcuts.general.openModal' },
+      { key: '? or Ctrl/Cmd + ?', labelKey: 'shortcuts.general.openModal' },
       { key: 'Escape', labelKey: 'shortcuts.general.closeModal' },
     ],
   },

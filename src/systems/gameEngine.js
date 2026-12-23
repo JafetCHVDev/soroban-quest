@@ -86,9 +86,38 @@ export function getXPProgress(state) {
   };
 }
 
+const MS_PER_DAY = 1000 * 60 * 60 * 24;
+
+function getUtcDateString(value) {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString().split("T")[0];
+}
+
+/**
+ * Remove a single-use item from both modern inventory (`owned` / `equipped`)
+ * and the legacy `purchasedItems` list once it has been consumed.
+ */
+function consumeSingleUseItem(state, itemId) {
+  const next = { ...state };
+  if (state.inventory) {
+    next.inventory = {
+      ...state.inventory,
+      owned: (state.inventory.owned || []).filter((id) => id !== itemId),
+      equipped: (state.inventory.equipped || []).filter((id) => id !== itemId),
+    };
+  }
+  if ((state.purchasedItems || []).includes(itemId)) {
+    next.purchasedItems = (state.purchasedItems || []).filter((id) => id !== itemId);
+  }
+  return next;
+}
+
 export function awardXP(state, amount) {
-  // Check if XP Boost is equipped
-  const hasBoost = (state.inventory?.equipped || []).includes('xp-boost') || (state.purchasedItems || []).includes('xp-boost');
+  // Check if XP Boost is equipped (or present in legacy purchasedItems)
+  const hasEquippedBoost = (state.inventory?.equipped || []).includes("xp-boost");
+  const hasLegacyBoost = (state.purchasedItems || []).includes("xp-boost");
+  const hasBoost = (hasEquippedBoost || hasLegacyBoost) && amount > 0;
   const multiplied = hasBoost ? amount * 2 : amount;
   const newXP = state.xp + multiplied;
   const newLevel = getLevelFromXP(newXP);
@@ -109,12 +138,7 @@ export function awardXP(state, amount) {
     leveledUp,
   };
 
-  // If boosted via old system, remove it.
-  if (hasBoost && (state.purchasedItems || []).includes('xp-boost')) {
-    nextState.purchasedItems = (state.purchasedItems || []).filter(id => id !== 'xp-boost');
-  }
-
-  return nextState;
+  return hasBoost ? consumeSingleUseItem(nextState, "xp-boost") : nextState;
 }
 
 
@@ -338,18 +362,25 @@ export function updateStreak(state) {
   let newStreak = 1;
   let consumedFreeze = false;
   if (lastLogin) {
-    const last = new Date(lastLogin);
-    const now = new Date(today);
-    const diffTime = Math.abs(now - last);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const lastDate = getUtcDateString(lastLogin);
+    if (lastDate === today) return state;
 
-    const hasFreeze = (state.inventory?.equipped || []).includes('streak-freeze') || (state.purchasedItems || []).includes('streak-freeze');
+    if (lastDate) {
+      const diffDays = Math.round(
+        (new Date(today).getTime() - new Date(lastDate).getTime()) / MS_PER_DAY,
+      );
 
-    if (diffDays === 1) {
-      newStreak = (state.streak || 0) + 1;
-    } else if (diffDays > 1 && hasFreeze) {
-      newStreak = state.streak || 0;
-      consumedFreeze = true;
+      const hasFreeze =
+        (state.inventory?.equipped || []).includes("streak-freeze") ||
+        (state.purchasedItems || []).includes("streak-freeze");
+
+      if (diffDays === 1) {
+        newStreak = (state.streak || 0) + 1;
+      } else if (diffDays === 2 && hasFreeze && (state.streak || 0) > 0) {
+        // Streak Freeze covers exactly one missed day; longer absences reset the streak.
+        newStreak = state.streak;
+        consumedFreeze = true;
+      }
     }
   }
 
@@ -361,11 +392,7 @@ export function updateStreak(state) {
     lastLogin: today,
   };
 
-  if (consumedFreeze && (state.purchasedItems || []).includes('streak-freeze')) {
-    nextState.purchasedItems = (state.purchasedItems || []).filter(id => id !== 'streak-freeze');
-  }
-
-  return nextState;
+  return consumedFreeze ? consumeSingleUseItem(nextState, "streak-freeze") : nextState;
 }
 
 export { getDefaultState };

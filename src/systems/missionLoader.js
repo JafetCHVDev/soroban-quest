@@ -16,6 +16,7 @@ const localeLoaders = {
     fr: () => import('../data/missions/i18n/fr.js'),
     'zh-CN': () => import('../data/missions/i18n/zh-CN.js'),
     ja: () => import('../data/missions/i18n/ja.js'),
+    ko: () => import('../data/missions/i18n/ko.js'),
 };
 
 const authoredLocaleModules = {
@@ -30,6 +31,9 @@ const authoredLocaleModules = {
         import: 'default',
     }),
     ja: import.meta.glob('../data/missions/authored/i18n/ja/*.json', {
+        import: 'default',
+    }),
+    ko: import.meta.glob('../data/missions/authored/i18n/ko/*.json', {
         import: 'default',
     }),
     'zh-CN': import.meta.glob('../data/missions/authored/i18n/zh-CN/*.json', {

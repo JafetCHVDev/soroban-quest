@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useRef,
   ReactNode,
   FC,
 } from 'react';
@@ -16,14 +17,24 @@ import {
   loadProfiles,
   addProfile,
   getActiveProfileId,
+  getActiveProfileSlot,
   setActiveProfileId,
   MAX_PROFILES,
+  PROFILE_STORAGE_KEYS,
 } from './storage';
 import { authService } from './authService';
 import { cloudSyncService, scheduleCloudSync } from './cloudSync';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import { useTranslation } from '../i18n/useTranslation';
 import { type GameState, type Profile, type ProfileSlot } from '../types/game';
+
+export type ProgressUpdater =
+  | Partial<GameState>
+  | ((_prev: GameState) => GameState | Partial<GameState>);
+
+export type ProfileUpdater =
+  | Partial<Profile>
+  | ((_prev: Profile) => Profile | Partial<Profile>);
 
 /**
  * Game state context value type
@@ -34,12 +45,12 @@ export interface GameStateContextValue {
   profiles: ProfileSlot[];
   activeProfileId: string;
   maxProfiles: number;
-  updateProgress: (newProgress: Partial<GameState>) => void;
-  updateProfile: (newProfile: Partial<Profile>) => void;
-  switchProfile: (profileId: string) => void;
-  createProfile: (profileData: Partial<Profile>) => ProfileSlot | undefined;
-  equipItem: (itemId: string) => void;
-  unequipItem: (itemId: string) => void;
+  updateProgress: (_updater: ProgressUpdater) => void;
+  updateProfile: (_updater: ProfileUpdater) => void;
+  switchProfile: (_profileId: string) => void;
+  createProfile: (_profileData: Partial<Profile>) => ProfileSlot | undefined;
+  equipItem: (_itemId: string) => void;
+  unequipItem: (_itemId: string) => void;
   resetProgress: () => Promise<boolean>;
 }
 
@@ -73,41 +84,88 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
     ((value: boolean) => void) | null
   >(null);
 
+  const progressRef = useRef<GameState>(progress);
+  const profileRef = useRef<Profile>(profile);
+
+  const refreshActiveState = useCallback((): void => {
+    const nextProgress = loadProgress();
+    const nextProfile = loadProfile();
+    const nextProfiles = loadProfiles();
+    const nextActiveProfileId = getActiveProfileId();
+
+    progressRef.current = nextProgress;
+    profileRef.current = nextProfile;
+
+    setProgressState(nextProgress);
+    setProfileState(nextProfile);
+    setProfiles(nextProfiles);
+    setActiveProfileState(nextActiveProfileId);
+  }, []);
+
   useEffect(() => {
     authService.initialize();
     if (authService.isAuthenticated()) {
-      cloudSyncService.syncFromCloud();
+      void Promise.resolve(cloudSyncService.syncFromCloud()).then((synced) => {
+        if (synced) refreshActiveState();
+      });
     }
+  }, [refreshActiveState]);
+
+  // Another tab saved progress or switched profile: show what it stored.
+  // Read the profile slots directly instead of loadProgress(): that tab's
+  // writes arrive one key at a time, and loadProgress() could copy a
+  // half-updated legacy mirror over the fresh slot data.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+
+    const watched = new Set<string>(PROFILE_STORAGE_KEYS);
+    const handleStorage = (event: StorageEvent): void => {
+      if (event.key !== null && !watched.has(event.key)) return;
+      const slot = getActiveProfileSlot();
+      progressRef.current = slot.progress;
+      profileRef.current = slot.profile;
+      setProgressState(slot.progress);
+      setProfileState(slot.profile);
+      setProfiles(loadProfiles());
+      setActiveProfileState(slot.id);
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const refreshActiveState = useCallback((): void => {
-    setProgressState(loadProgress());
-    setProfileState(loadProfile());
+  const updateProgress = useCallback((updater: ProgressUpdater): void => {
+    const current = progressRef.current;
+    const patch = typeof updater === 'function' ? updater(current) : updater;
+    if (patch === current) return;
+
+    const merged: GameState & {
+      leveledUp?: boolean;
+      alreadyCompleted?: boolean;
+      newBadges?: string[];
+    } = { ...current, ...patch };
+    delete merged.leveledUp;
+    delete merged.alreadyCompleted;
+    delete merged.newBadges;
+
+    progressRef.current = merged;
+    saveProgress(merged);
+    setProgressState(merged);
     setProfiles(loadProfiles());
-    setActiveProfileState(getActiveProfileId());
+    scheduleCloudSync();
   }, []);
 
-  const updateProgress = useCallback(
-    (newProgress: Partial<GameState>): void => {
-      const merged = { ...progress, ...newProgress };
-      saveProgress(merged);
-      setProgressState(merged);
-      setProfiles(loadProfiles());
-      scheduleCloudSync();
-    },
-    [progress],
-  );
+  const updateProfile = useCallback((updater: ProfileUpdater): void => {
+    const current = profileRef.current;
+    const patch = typeof updater === 'function' ? updater(current) : updater;
+    if (patch === current) return;
 
-  const updateProfile = useCallback(
-    (newProfile: Partial<Profile>): void => {
-      const merged = { ...profile, ...newProfile };
-      saveProfile(merged);
-      setProfileState(merged);
-      setProfiles(loadProfiles());
-      scheduleCloudSync();
-    },
-    [profile],
-  );
+    const merged = { ...current, ...patch };
+    profileRef.current = merged;
+    saveProfile(merged);
+    setProfileState(merged);
+    setProfiles(loadProfiles());
+    scheduleCloudSync();
+  }, []);
 
   const switchProfile = useCallback(
     (profileId: string): void => {
@@ -134,28 +192,42 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
 
   const equipItem = useCallback(
     (itemId: string): void => {
-      const owned = progress.inventory?.owned ?? [];
-      if (!owned.includes(itemId)) return;
+      updateProgress((prev) => {
+        const owned = prev.inventory?.owned ?? [];
+        if (!owned.includes(itemId)) return prev;
 
-      const equipped = progress.inventory?.equipped ?? [];
-      if (!equipped.includes(itemId)) {
-        updateProgress({
-          inventory: { owned, equipped: [...equipped, itemId] },
-        });
-      }
+        const equipped = prev.inventory?.equipped ?? [];
+        if (equipped.includes(itemId)) return prev;
+
+        return {
+          inventory: {
+            ...prev.inventory,
+            owned,
+            equipped: [...equipped, itemId],
+          },
+        };
+      });
     },
-    [progress, updateProgress],
+    [updateProgress],
   );
 
   const unequipItem = useCallback(
     (itemId: string): void => {
-      const owned = progress.inventory?.owned ?? [];
-      const equipped = progress.inventory?.equipped ?? [];
-      updateProgress({
-        inventory: { owned, equipped: equipped.filter((id) => id !== itemId) },
+      updateProgress((prev) => {
+        const owned = prev.inventory?.owned ?? [];
+        const equipped = prev.inventory?.equipped ?? [];
+        if (!equipped.includes(itemId)) return prev;
+
+        return {
+          inventory: {
+            ...prev.inventory,
+            owned,
+            equipped: equipped.filter((id) => id !== itemId),
+          },
+        };
       });
     },
-    [progress, updateProgress],
+    [updateProgress],
   );
 
   const resetProgress = useCallback((): Promise<boolean> => {
@@ -167,6 +239,7 @@ export const GameStateProvider: FC<{ children: ReactNode }> = ({
 
   const handleConfirmReset = useCallback((): void => {
     const defaultState = resetProgressStorage();
+    progressRef.current = defaultState;
     setProgressState(defaultState);
     setProfiles(loadProfiles());
     setIsResetConfirmOpen(false);

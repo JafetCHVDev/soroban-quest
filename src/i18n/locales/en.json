@@ -2,7 +2,8 @@
   "languages": {
     "en": "English",
     "es": "Español",
-    "fr": "Français"
+    "fr": "Français",
+    "ko": "한국어"
   },
   "common": {
     "selectLanguage": "Select language",
@@ -31,6 +32,7 @@
     "sections": {
       "navigation": "Navigation",
       "editor": "Code Editor",
+      "mission": "Mission Page (outside the editor)",
       "general": "General"
     },
     "nav": {
@@ -44,8 +46,12 @@
       "runTests": "Run Code / Tests",
       "resetTemplate": "Reset Template",
       "showSolution": "Show Solution",
-      "toggleHints": "Toggle Hints",
-      "toggleTheme": "Toggle Editor Theme"
+      "showHint": "Show Next Hint",
+      "toggleTheme": "Toggle Light/Dark Theme"
+    },
+    "mission": {
+      "next": "Next Mission",
+      "previous": "Previous Mission"
     },
     "general": {
       "openModal": "Open Shortcuts Modal",
@@ -212,13 +218,19 @@
     "aria": {
       "selectAvatar": "Select avatar {{avatar}}",
       "completedListing": "Completed missions list",
-      "completedEntry": "{{title}}, earned {{xp}} XP"
+      "completedEntry": "{{title}}, earned {{xp}} XP",
+      "lockedAvatar": "Avatar {{avatar}}, locked. Buy {{pack}} in the Shop to unlock it"
     },
     "editPanel": {
       "title": "Edit Profile",
       "nameLabel": "Adventurer name",
       "avatarLegend": "Choose an avatar",
-      "namePlaceholder": "Enter name"
+      "namePlaceholder": "Enter name",
+      "freeAvatars": "Free avatars",
+      "lockedPackHint": "Buy {{pack}} in the Shop to unlock these avatars"
+    },
+    "inventory": {
+      "avatarPackOwned": "Its avatars are unlocked. Pick one in Edit Profile."
     },
     "selector": {
       "title": "Active Profile",
