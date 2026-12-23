@@ -541,7 +541,8 @@
       "hintTokenUnlocked": "힌트 토큰으로 힌트 {{index}} 잠금 해제",
       "hintTokenMissing": "힌트 토큰이 없습니다. 상점에서 구매하세요",
       "codeReset": "코드를 템플릿으로 초기화했습니다",
-      "solutionLoaded": "편집기에 정답을 불러왔습니다"
+      "solutionLoaded": "편집기에 정답을 불러왔습니다",
+      "draftRestored": "저장된 코드가 복원되었습니다"
     },
     "hint": {
       "label": "💡 힌트 {{index}}:"

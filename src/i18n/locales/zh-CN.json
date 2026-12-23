@@ -541,6 +541,7 @@
       "hintTokenUnlocked": "已使用提示令牌解锁提示 {{index}}",
       "hintTokenMissing": "提示令牌已用完 — 请在商店购买",
       "codeReset": "代码已重置为模板",
+      "draftRestored": "已恢复你保存的代码",
       "solutionLoaded": "解答已加载到编辑器"
     },
     "hint": { "label": "💡 提示 {{index}}：" },
